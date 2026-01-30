@@ -1,0 +1,32 @@
+# Main dependencies for the project
+pandas==2.3.1
+numpy==2.0.1
+matplotlib==3.10.5
+scipy==1.16.1
+scikit-learn==1.7.1
+xgboost==3.0.3
+lightgbm==4.6.0
+catboost==1.2.8
+pygad==3.5.0
+
+# Additional dependencies for data handling and visualization (not required for this project)
+seaborn
+plotly
+statsmodels
+
+# Data & Development dependencies
+pyarrow==21.0.0
+python-dotenv==1.1.1
+python-binance==1.0.29
+polygon-api-client==1.15.3
+
+# Testing and linting tools
+# pytest
+# flake8
+# black
+
+# Jupyter Notebook support
+notebook
+jupyterlab
+ipykernel
+ipywidgets
