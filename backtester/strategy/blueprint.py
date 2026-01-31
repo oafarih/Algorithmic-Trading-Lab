@@ -1,4 +1,4 @@
-from typing import Callable, Union
+from typing import Any, Callable, Union
 
 import pandas as pd
 import numpy as np
@@ -330,16 +330,34 @@ class StrategyVectBase:
             trades['EquityCurve'] = (trades['ReturnPct'] + 1).cumprod() - 1
 
             self.data['AssetReturns'] = self.data["Close"].pct_change().fillna(0)
-            self.data['StrategyReturns'] = 0.0
 
-            in_market_dt = []
-            for _, row in trades.iterrows():
-                in_market_dt.extend(self.data.loc[
-                    (self._index >= row['EntryTime']) & (self._index <= row['ExitTime'])
-                ].index.tolist())
+            if not trades.empty:
+                entry_positions = self.data.index.searchsorted(trades['EntryTime']) + 1
+                exit_positions  = self.data.index.searchsorted(trades['ExitTime'], side='right')
+                in_market = np.zeros(len(self.data), dtype=bool)
+                
+                for entry_pos, exit_pos in zip(entry_positions, exit_positions):
+                    entry_pos = min(entry_pos, len(self._index))
+                    exit_pos = min(exit_pos, len(self._index))
+                    if entry_pos < exit_pos:
+                        in_market[entry_pos:exit_pos] = True
             
-            self.data.loc[self._index.isin(in_market_dt), 'StrategyReturns'] = self.data.loc[self._index.isin(in_market_dt), 'AssetReturns']
-            self.data['CumulativeStrategyReturns'] = (self.data['StrategyReturns'] + 1).cumprod() - 1
+            sign = 1 if self.market_side == 'long' else -1
+            self.data['StrategyReturns'] = np.where(in_market, sign * self.data['AssetReturns'], 0.0)
+
+            if not trades.empty:
+                strategy_col = self.data.columns.get_loc('StrategyReturns')
+
+                valid_entry = entry_positions[entry_positions < len(self._index)]
+                self.data.iloc[valid_entry, strategy_col] -= self.commission
+
+                exit_bars = self._index.searchsorted(trades['ExitTime'])
+                valid_exit = exit_bars[exit_bars < len(self._index)]
+                self.data.iloc[valid_exit, strategy_col] -= self.commission
+
+            self.data['EquityCurve'] = (self.data['StrategyReturns'] + 1).cumprod() - 1
+            eq_curve = self.data['EquityCurve'] + 1
+            self.data['Drawdown'] = (eq_curve - eq_curve.cummax()) / eq_curve.cummax()
             
             return trades
 
