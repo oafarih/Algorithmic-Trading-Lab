@@ -335,10 +335,10 @@ class StrategyVectBase:
             in_market_dt = []
             for _, row in trades.iterrows():
                 in_market_dt.extend(self.data.loc[
-                    (self.data['Time'] >= row['EntryTime']) & (self.data['Time'] <= row['ExitTime'])
-                ]['Time'].tolist())
+                    (self._index >= row['EntryTime']) & (self._index <= row['ExitTime'])
+                ].index.tolist())
             
-            self.data.loc[self.data['Time'].isin(in_market_dt), 'StrategyReturns'] = self.data.loc[self.data['Time'].isin(in_market_dt), 'AssetReturns']
+            self.data.loc[self._index.isin(in_market_dt), 'StrategyReturns'] = self.data.loc[self._index.isin(in_market_dt), 'AssetReturns']
             self.data['CumulativeStrategyReturns'] = (self.data['StrategyReturns'] + 1).cumprod() - 1
             
             return trades
