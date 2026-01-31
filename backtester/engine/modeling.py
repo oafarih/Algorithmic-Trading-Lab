@@ -9,7 +9,7 @@ from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.metrics import accuracy_score, precision_score, recall_score, fbeta_score, roc_curve, precision_recall_curve, auc
 import pygad
 
-from backtester.split import WalkForwardSplit
+from backtester.data.split import WalkForwardSplit
 
 class Models:
     """Class to handle various machine learning models for trading strategies"""

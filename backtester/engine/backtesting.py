@@ -5,7 +5,7 @@ import numpy as np
 import pygad
 
 from backtester.strategy import StrategyBase, StrategyVectBase
-from backtester.split import WalkForwardSplit
+from backtester.data.split import WalkForwardSplit
 
 class Backtest:
     """Backtest class to run strategies and optimizations"""

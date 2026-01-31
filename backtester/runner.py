@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 from dotenv import load_dotenv
 
 from backtester.data.loader import AssetsLoader
-from backtester.backtest.backtesting import Backtest
+from backtester.engine.backtesting import Backtest
 from backtester.strategy.strategies import MomentumPctAtr, MomentumPctAdx, DynamicDCA, TurtleTrader, MomentumPctAtrDC, SwingStrategyVect, SwingStrategy
 
 warnings.filterwarnings("ignore")

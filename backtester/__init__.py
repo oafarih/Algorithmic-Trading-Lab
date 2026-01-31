@@ -1,6 +1,5 @@
-from .data import AssetsLoader, AssetsScraper, DynamicResample, RollingResample
+from .data import AssetsLoader, AssetsScraper, DynamicResample, RollingResample, PurgeSplit, WalkForwardSplit
 from .technical import MovingAverage, CandlePatterns, TechnicalAnalysis, SwingPoints, IndicatorFilter
 from .strategy import StrategyBase, StrategyVectBase, StrategyML
-from .split import PurgeSplit, WalkForwardSplit
-from .backtest import Backtest, Models
+from .engine import Backtest, Models
 from .runner import Run
