@@ -20,7 +20,7 @@ class Backtest:
         trades, _ = self.st(data=data, **kwargs).run()
         if trades.empty:
             return pd.DataFrame(), pd.Series()
-        stats = TradeStatistics(trades=trades, df=data).bt_stats()
+        stats = TradeStatistics(trades=trades, df=data, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
         return trades, stats
 
     def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs) -> tuple:
@@ -54,7 +54,7 @@ class Backtest:
 
         if mode == 'continuous':
             trades_test, signal_test = self.st(data=test, **opt_kwargs).run()
-            stats_test = TradeStatistics(trades=trades_test, df=test).bt_stats()
+            stats_test = TradeStatistics(trades=trades_test, df=test, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
             return signal_test, stats_test, opt_kwargs
         
         elif mode == 'sequential':
@@ -103,12 +103,12 @@ class Backtest:
             st = self.st(data=data)
             signal = pd.concat(ft_signal, axis=0).fillna(0).sort_index().rename(st.market_side)
             trades = st._get_trades(signals=signal)
-            stats = TradeStatistics(trades=trades, df=data).bt_stats()
+            stats = TradeStatistics(trades=trades, df=data, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
         
         elif mode == 'sequential':
             stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
             opt_kwargs = pd.DataFrame(ft_kwargs)
             trades = pd.concat(ft_trades, axis=0, ignore_index=True) if ft_trades else pd.DataFrame()
-            stats = TradeStatistics(trades=trades, df=data).bt_stats()
+            stats = TradeStatistics(trades=trades, df=data, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
         
         return trades, stats, stats_opt, opt_kwargs
