@@ -5,35 +5,33 @@ import pandas as pd
 from backtester.data.split import WalkForwardSplit
 from backtester.engine import TradeStatistics, OptimizationModels
 
-class Backtest:
-    """Backtest class to run strategies and optimizations"""
+class AssetBacktest:
+    """AssetBacktest class to run strategies and optimizations"""
 
-    def __init__(self, strategy, **kwargs) -> None:
+    def __init__(self, strategy) -> None:
         """Initialize the backtest with strategy and market side"""
         
         self.st = strategy
-        self.kwargs = kwargs
 
     def bt_strategy_run(self, data: pd.DataFrame, **kwargs) -> tuple:
         """Run the backtest strategy on the provided data"""
 
-        trades, _ = self.st(data=data, **kwargs).run()
+        st = self.st(data=data, **kwargs)
+        trades, _ = st.run()
         if trades.empty:
             return pd.DataFrame(), pd.Series()
-        stats = TradeStatistics(trades=trades, df=data, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
-        return trades, stats
+        stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+        return trades, stats, evolution
 
     def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs) -> tuple:
-        """Run the strategy optimization using genetic algorithm"""
+        """Run the strategy optimization on the provided data"""
 
         opt = OptimizationModels(strategy=self.st)
 
         if optimizer == 'genetic_algorithm':
             opt_kwargs = opt.opt_genetic_algorithm(data, objective, **kwargs)
 
-        trades, stats = self.bt_strategy_run(data=data, **opt_kwargs)
-        stats['Objective'] = opt.fn_objective(stats, objective)
-        return trades, stats
+        return opt_kwargs
 
     def ft_run(
             self,
@@ -49,16 +47,16 @@ class Backtest:
         train = data.loc[train_idx]
         test = data.loc[test_idx]
 
-        _, _, opt = self.bt_strategy_optimize(data=train, objective=objective, optimizer=optimizer, **kwargs)
-        opt_kwargs = dict(zip(list(self.kwargs.keys()), list(opt.best_solution()[0])))
+        opt_kwargs = self.bt_strategy_optimize(data=train, objective=objective, optimizer=optimizer, **kwargs)
 
         if mode == 'continuous':
-            trades_test, signal_test = self.st(data=test, **opt_kwargs).run()
-            stats_test = TradeStatistics(trades=trades_test, df=test, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
+            st = self.st(data=test, **opt_kwargs)
+            trades_test, signal_test = st.run()
+            stats_test, _ = TradeStatistics(trades=trades_test, df=test, market_side=st.market_side, commission=st.commission).bt_stats()
             return signal_test, stats_test, opt_kwargs
         
         elif mode == 'sequential':
-            trades_test, stats_test = self.bt_strategy_run(test, **opt_kwargs)
+            trades_test, stats_test, _ = self.bt_strategy_run(test, **opt_kwargs)
             return trades_test, stats_test, opt_kwargs
 
     def ft_optimize(
@@ -71,7 +69,7 @@ class Backtest:
         ) -> tuple:
         """Run the walk-forward optimization on the provided data"""
 
-        ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], []
+        ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], [], []
         ts_split = WalkForwardSplit(df=data, **kwargs)
 
         for train_idx, test_idx in ts_split:
@@ -97,18 +95,19 @@ class Backtest:
             ft_stats.append(stats_test)
             ft_kwargs.append(opt_kwargs)
         
+        st = self.st(data=data)
+
         if mode == 'continuous':
             stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
-            opt_kwargs = pd.DataFrame(ft_kwargs)
-            st = self.st(data=data)
-            signal = pd.concat(ft_signal, axis=0).fillna(0).sort_index().rename(st.market_side)
+            opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
+            signal = pd.concat(ft_signal, axis=0).fillna(0).sort_index().rename(st.market_side) if ft_signal else pd.Series()
             trades = st._get_trades(signals=signal)
-            stats = TradeStatistics(trades=trades, df=data, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
+            stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         
         elif mode == 'sequential':
             stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
-            opt_kwargs = pd.DataFrame(ft_kwargs)
+            opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
             trades = pd.concat(ft_trades, axis=0, ignore_index=True) if ft_trades else pd.DataFrame()
-            stats = TradeStatistics(trades=trades, df=data, market_side=self.st.market_side, commission=self.st.commission).bt_stats()
+            stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         
-        return trades, stats, stats_opt, opt_kwargs
+        return trades, stats, evolution, stats_opt, opt_kwargs
