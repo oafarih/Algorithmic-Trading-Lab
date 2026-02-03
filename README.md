@@ -1,4 +1,4 @@
-# Trading Backtester
+# Trading Lab
 
 A comprehensive, production-ready backtesting framework for algorithmic trading strategies. Built with Python, this library provides powerful tools for developing, testing, and optimizing trading strategies across multiple asset classes including cryptocurrencies, stocks, and forex.
 
