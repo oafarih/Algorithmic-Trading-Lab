@@ -119,3 +119,6 @@ class TradeStatistics:
             'Max Drawdown': drawdown.min(),
             'Avg Drawdown': drawdown.mean()
         })
+
+    def _format_stats(self, stats: pd.Series) -> pd.Series:
+        pass
