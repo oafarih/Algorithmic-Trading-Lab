@@ -9,9 +9,9 @@ class OptimizationModels:
     def __init__(self, strategy, **kwargs) -> None:
         
         self.st = strategy
-        self.kwargs = kwargs
+        self.st_kwargs = kwargs
     
-    def fn_objective(self, stats: pd.Series, objective: str = 'Returns_MaxDrawdown_Ratio') -> float:
+    def fn_objective(self, stats: pd.Series, objective: str = 'Returns_MaxDrawdown') -> float:
         """Calculate the objective value based on the provided statistics and objective type"""
 
         if stats.empty:
@@ -65,21 +65,21 @@ class OptimizationModels:
     def opt_genetic_algorithm(self, data: pd.DataFrame, objective: str, **kwargs):
 
         def st_fitness_func(ga_instance, solution, solution_idx):
-            solution_kwargs = dict(zip(list(self.kwargs.keys()), list(solution)))
-            _, stats = self._strategy_run(data, **solution_kwargs)
+            solution_kwargs = dict(zip(list(self.st_kwargs.keys()), list(solution)))
+            stats = self._strategy_run(data, **solution_kwargs)
             return self.fn_objective(stats, objective)
 
         ga_instance = pygad.GA(fitness_func=st_fitness_func, **kwargs)
         ga_instance.run()
 
-        return dict(zip(list(self.kwargs.keys()), list(ga_instance.best_solution()[0])))
+        return dict(zip(list(self.st_kwargs.keys()), list(ga_instance.best_solution()[0])))
     
     def _strategy_run(self, data: pd.DataFrame, **kwargs) -> tuple:
         """Run the backtest strategy on the provided data"""
 
-        trades, _ = self.st(data=data, **kwargs).run()
+        st = self.st(data=data, **kwargs)
+        trades, _ = st.run()
         if trades.empty:
             return pd.DataFrame(), pd.Series()
-        
-        stats = TradeStatistics(trades=trades, df=data).bt_stats()
-        return trades, stats
+        stats, _ = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+        return stats

@@ -42,7 +42,7 @@ class PortfolioBacktest:
         stats, evolution = TradeStatistics(trades=assets_trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         return stats, evolution, assets_trades, assets_stats, assets_evolution
 
-    def bt_strategy_optimize(self, data: Dict, objective: str, optimizer: str, **kwargs) -> tuple:
+    def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs) -> tuple:
         """Run the strategy optimization on the provided data"""
 
         opt = OptimizationModels(strategy=self.st)
@@ -54,7 +54,7 @@ class PortfolioBacktest:
 
     def ft_run(
             self,
-            data: Dict,
+            data: pd.DataFrame,
             mode: str,
             objective: str,
             optimizer: str,
@@ -88,45 +88,55 @@ class PortfolioBacktest:
         ) -> tuple:
         """Run the walk-forward optimization on the provided data"""
 
-        ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], [], []
-        ts_split = WalkForwardSplit(df=data, **kwargs)
+        pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs = {}, {}, {}, {}, {}
 
-        for train_idx, test_idx in ts_split:
+        for asset, df in data.items():
 
-            ft_results = self.ft_run(
-                data=data,
-                mode=mode,
-                objective=objective,
-                optimizer=optimizer,
-                train_idx=train_idx,
-                test_idx=test_idx,
-                **kwargs
-            )
+            ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], [], []
+            ts_split = WalkForwardSplit(df=df, **kwargs)
+
+            for train_idx, test_idx in ts_split:
+
+                ft_results = self.ft_run(
+                    data=df,
+                    mode=mode,
+                    objective=objective,
+                    optimizer=optimizer,
+                    train_idx=train_idx,
+                    test_idx=test_idx,
+                    **kwargs
+                )
+
+                if mode == 'continuous':
+                    signal_test, stats_test, opt_kwargs = ft_results
+                    ft_signal.append(signal_test)
+                
+                elif mode == 'sequential':
+                    trades_test, stats_test, opt_kwargs = ft_results
+                    ft_trades.append(trades_test)
+                
+                ft_stats.append(stats_test)
+                ft_kwargs.append(opt_kwargs)
+            
+            st = self.st(data=df)
 
             if mode == 'continuous':
-                signal_test, stats_test, opt_kwargs = ft_results
-                ft_signal.append(signal_test)
+                stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
+                opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
+                signal = pd.concat(ft_signal, axis=0).fillna(0).sort_index().rename(st.market_side) if ft_signal else pd.Series()
+                trades = st._get_trades(signals=signal)
+                stats, evolution = TradeStatistics(trades=trades, df=df, market_side=st.market_side, commission=st.commission).bt_stats()
             
             elif mode == 'sequential':
-                trades_test, stats_test, opt_kwargs = ft_results
-                ft_trades.append(trades_test)
+                stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
+                opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
+                trades = pd.concat(ft_trades, axis=0, ignore_index=True) if ft_trades else pd.DataFrame()
+                stats, evolution = TradeStatistics(trades=trades, df=df, market_side=st.market_side, commission=st.commission).bt_stats()
             
-            ft_stats.append(stats_test)
-            ft_kwargs.append(opt_kwargs)
+            pf_trades[asset] = trades
+            pf_stats[asset] = stats
+            pf_evolution[asset] = evolution
+            pf_stats_opt[asset] = stats_opt
+            pf_opt_kwargs[asset] = opt_kwargs
         
-        st = self.st(data=data)
-
-        if mode == 'continuous':
-            stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
-            opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
-            signal = pd.concat(ft_signal, axis=0).fillna(0).sort_index().rename(st.market_side) if ft_signal else pd.Series()
-            trades = st._get_trades(signals=signal)
-            stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
-        
-        elif mode == 'sequential':
-            stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
-            opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
-            trades = pd.concat(ft_trades, axis=0, ignore_index=True) if ft_trades else pd.DataFrame()
-            stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
-        
-        return trades, stats, evolution, stats_opt, opt_kwargs
+        return pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs
