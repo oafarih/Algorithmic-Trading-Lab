@@ -21,7 +21,7 @@ class PortfolioBacktest:
         assets_evolution = []
 
         for asset, df in data.items():
-            st = self.st(data=data, **kwargs)
+            st = self.st(data=df, **kwargs)
             trades, _ = st.run()
             if not trades.empty:
                 stats, evolution = TradeStatistics(trades=trades, df=df, market_side=st.market_side, commission=st.commission).bt_stats()
@@ -39,11 +39,8 @@ class PortfolioBacktest:
         if assets_trades.empty:
             return pd.DataFrame(), pd.Series(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
-        trades = assets_trades.copy()
-        trades['ReturnPct'] = trades['ReturnPct'] * (1 / len(data))
-        trades = trades.groupby('ExitTime', as_index=False).agg({'EntryTime': 'first', 'ReturnPct': 'sum'})
-        stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
-        return trades, stats, evolution, assets_trades, assets_stats, assets_evolution
+        stats, evolution = TradeStatistics(trades=assets_trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+        return stats, evolution, assets_trades, assets_stats, assets_evolution
 
     def bt_strategy_optimize(self, data: Dict, objective: str, optimizer: str, **kwargs) -> tuple:
         """Run the strategy optimization on the provided data"""
