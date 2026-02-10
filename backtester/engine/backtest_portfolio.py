@@ -45,10 +45,13 @@ class PortfolioBacktest:
     def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs) -> tuple:
         """Run the strategy optimization on the provided data"""
 
-        opt = OptimizationModels(strategy=self.st)
+        strategy_kwargs = kwargs.get('strategy_kwargs', {})
+        optimizer_kwargs = kwargs.get('optimizer_kwargs', {})
+
+        opt = OptimizationModels(strategy=self.st, **strategy_kwargs)
 
         if optimizer == 'genetic_algorithm':
-            opt_kwargs = opt.opt_genetic_algorithm(data, objective, **kwargs)
+            opt_kwargs = opt.opt_genetic_algorithm(data, objective, **optimizer_kwargs)
 
         return opt_kwargs
 
@@ -88,12 +91,13 @@ class PortfolioBacktest:
         ) -> tuple:
         """Run the walk-forward optimization on the provided data"""
 
+        split_kwargs = kwargs.get('split_kwargs', {})
         pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs = {}, {}, {}, {}, {}
 
         for asset, df in data.items():
 
             ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], [], []
-            ts_split = WalkForwardSplit(df=df, **kwargs)
+            ts_split = WalkForwardSplit(df=df, **split_kwargs)
 
             for train_idx, test_idx in ts_split:
 
