@@ -45,10 +45,13 @@ class PortfolioBacktest:
     def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs) -> tuple:
         """Run the strategy optimization on the provided data"""
 
-        opt = OptimizationModels(strategy=self.st)
+        strategy_kwargs = kwargs.get('strategy_kwargs', {})
+        optimizer_kwargs = kwargs.get('optimizer_kwargs', {})
+
+        opt = OptimizationModels(strategy=self.st, **strategy_kwargs)
 
         if optimizer == 'genetic_algorithm':
-            opt_kwargs = opt.opt_genetic_algorithm(data, objective, **kwargs)
+            opt_kwargs = opt.opt_genetic_algorithm(data, objective, **optimizer_kwargs)
 
         return opt_kwargs
 
@@ -88,12 +91,13 @@ class PortfolioBacktest:
         ) -> tuple:
         """Run the walk-forward optimization on the provided data"""
 
-        pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs = {}, {}, {}, {}, {}
+        split_kwargs = kwargs.get('split_kwargs', {})
+        pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs = [], [], [], [], []
 
         for asset, df in data.items():
 
-            ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], [], []
-            ts_split = WalkForwardSplit(df=df, **kwargs)
+            ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], []
+            ts_split = WalkForwardSplit(df=df, **split_kwargs)
 
             for train_idx, test_idx in ts_split:
 
@@ -133,10 +137,23 @@ class PortfolioBacktest:
                 trades = pd.concat(ft_trades, axis=0, ignore_index=True) if ft_trades else pd.DataFrame()
                 stats, evolution = TradeStatistics(trades=trades, df=df, market_side=st.market_side, commission=st.commission).bt_stats()
             
-            pf_trades[asset] = trades
-            pf_stats[asset] = stats
-            pf_evolution[asset] = evolution
-            pf_stats_opt[asset] = stats_opt
-            pf_opt_kwargs[asset] = opt_kwargs
+            trades['Asset'] = asset
+            stats['Asset'] = asset
+            evolution['Asset'] = asset
+            stats_opt['Asset'] = asset
+            opt_kwargs['Asset'] = asset
+            
+            pf_trades.append(trades)
+            pf_stats.append(stats)
+            pf_evolution.append(evolution)
+            pf_stats_opt.append(stats_opt)
+            pf_opt_kwargs.append(opt_kwargs)
         
-        return pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs
+        pf_trades = pd.concat(pf_trades, axis=0, ignore_index=True)
+        pf_stats = pd.concat(pf_stats, axis=1, ignore_index=True).T
+        pf_evolution = pd.concat(pf_evolution, axis=0, ignore_index=True)
+        pf_stats_opt = pd.concat(pf_stats_opt, axis=0, ignore_index=True)
+        pf_opt_kwargs = pd.concat(pf_opt_kwargs, axis=0, ignore_index=True)
+
+        stats, evolution = TradeStatistics(trades=pf_trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+        return stats, evolution, pf_trades, pf_stats, pf_evolution, pf_stats_opt, pf_opt_kwargs

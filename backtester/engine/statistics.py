@@ -22,6 +22,9 @@ class TradeStatistics:
 
     def bt_stats(self) -> Tuple[pd.Series, pd.DataFrame]:
 
+        if self.trades.empty:
+            return pd.Series(), pd.DataFrame()
+
         st_stats, st_evolution = self._strategy_performance()
         bnh_stats, bnh_evolution = self._buy_hold_performance()
 

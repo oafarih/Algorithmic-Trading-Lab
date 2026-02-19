@@ -18,8 +18,11 @@ class Models:
         """Initialize the models with X and y data"""
 
         self.models = {
-            'catboost': CatBoostClassifier, 'lightgbm': LGBMClassifier, 'xgboost': XGBClassifier,
-            'random_forest': RandomForestClassifier, 'gradient_boosting': GradientBoostingClassifier,
+            'catboost': CatBoostClassifier,
+            'lightgbm': LGBMClassifier,
+            'xgboost': XGBClassifier,
+            'random_forest': RandomForestClassifier,
+            'gradient_boosting': GradientBoostingClassifier,
             'decision_tree': DecisionTreeClassifier
         }
 
