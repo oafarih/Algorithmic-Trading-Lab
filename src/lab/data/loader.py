@@ -1,16 +1,15 @@
 import os
+from pathlib import Path
 from typing import Union
 
 import pandas as pd
 import numpy as np
-from dotenv import load_dotenv
 
 class AssetsLoader:
     """Class to load asset data from the specified market directory"""
 
     def __init__(self, asset: str, market: str, df: Union[pd.DataFrame, None] = None, fill_bars: bool = False):
         """Initialize the loader with asset name and market type"""
-        load_dotenv()
 
         self.asset = asset
         self.market = market.lower()
@@ -18,8 +17,7 @@ class AssetsLoader:
         if self.market not in ['crypto', 'stocks', 'forex']:
             raise ValueError("Market must be 'crypto', 'stocks', or 'forex'.")
 
-        self.directory = os.path.join(os.getenv('root_path'), os.getenv(f'path_{self.market}'))
-        self.file_extension = os.getenv('file_extension')
+        self.directory = Path(__file__).resolve().parents[2] / 'database' / self.market
         self.df = self._get_data(fill_bars) if df is None else df
 
     def _get_data(self, fill_bars: bool = False) -> pd.DataFrame:
@@ -32,7 +30,7 @@ class AssetsLoader:
             The OHLCV data for the asset.
         '''
 
-        file_path = os.path.join(self.directory, f"{self.asset}{self.file_extension}")
+        file_path = os.path.join(self.directory, f"{self.asset}.parquet")
         if not os.path.exists(file_path):
             raise ValueError(f"Asset '{self.asset}' not found at path: {self.directory}")
 

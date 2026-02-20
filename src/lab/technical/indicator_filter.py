@@ -1,6 +1,6 @@
 import pandas as pd
 
-from backtester.technical.technical_analysis import TechnicalAnalysis
+from lab.technical.technical_analysis import TechnicalAnalysis
 
 class IndicatorFilter:
     """Class to implement various technical indicator filters for trading strategies"""
@@ -17,7 +17,21 @@ class IndicatorFilter:
         self.ta = TechnicalAnalysis(data)
 
     def rsi(self, threshold: int = 30, **kwargs) -> pd.DataFrame:
-        """Relative Strength Index (RSI) long & short filters."""
+        """
+        Relative Strength Index (RSI) long and short filters.
+
+        Parameters
+        ----------
+        threshold : int, optional
+            RSI threshold 5-50 (default 30). Inverted for short side.
+        **kwargs
+            period, ma_type, smoothing passed to RSI and smoothing MA.
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame of RSI filter columns (oversold/overbought, breakout, crossover, etc.).
+        """
         if not (5 <= threshold <= 50):
             raise ValueError("Threshold must be between 5 and 50")
 
@@ -69,7 +83,21 @@ class IndicatorFilter:
         return filters
 
     def macd(self, threshold: float = 0.01, **kwargs) -> pd.DataFrame:
-        """Moving Average Convergence Divergence (MACD) long & short filters."""
+        """
+        Moving Average Convergence Divergence (MACD) long and short filters.
+
+        Parameters
+        ----------
+        threshold : float, optional
+            MACD line threshold 0.00-0.05 (default 0.01).
+        **kwargs
+            period_fast, period_slow, period_signal, ma_type for MACD.
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame of MACD filter columns (bull/bear, hist, threshold, crossover).
+        """
         if not (0.00 <= threshold <= 0.05):
             raise ValueError("Threshold must be between 0.00 and 0.05")
 

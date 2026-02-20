@@ -1,9 +1,10 @@
-from typing import Any, Callable, Union
+from typing import Any, Callable, Tuple, Union
 
 import pandas as pd
 import numpy as np
 
 class StrategyBase:
+    """Iterative, bar-by-bar strategy blueprint with optional SL/TP and leverage."""
 
     def __init__(
             self,
@@ -13,7 +14,7 @@ class StrategyBase:
             position_size: float,
             commission: float = 0.0,
             leverage: float = 1.0
-        ):
+        ) -> None:
         """Initialize the strategy blueprint with market data and parameters."""
 
         self.data = data.reset_index()
@@ -256,6 +257,7 @@ class StrategyBase:
         return trades, self.equity_evolution
 
 class StrategyVectBase:
+    """Vectorized strategy blueprint: entry/exit series and run() return trades and signals."""
 
     def __init__(
             self,
@@ -263,7 +265,18 @@ class StrategyVectBase:
             market_side: str,
             commission: float = 0.0
         ) -> None:
+        """
+        Initialize with OHLCV data and commission.
 
+        Parameters
+        ----------
+        data : pd.DataFrame
+            OHLCV DataFrame (index = time).
+        market_side : str
+            'long', 'short', or 'both'.
+        commission : float, optional
+            Commission per trade (default 0.0).
+        """
         self.data = data
         self.market_side = market_side
         self.commission = commission
@@ -272,10 +285,10 @@ class StrategyVectBase:
 
     def _get_signals(
             self,
-            long_entry: pd.Series | bool = False,
-            long_exit: pd.Series | bool = False,
-            short_entry: pd.Series | bool = False,
-            short_exit: pd.Series | bool = False
+            long_entry: Union[pd.Series, bool] = False,
+            long_exit: Union[pd.Series, bool] = False,
+            short_entry: Union[pd.Series, bool] = False,
+            short_exit: Union[pd.Series, bool] = False
         ) -> Union[pd.Series, pd.DataFrame]:
         """Generate trading signals based on entry and exit conditions for long and short positions."""
 
@@ -420,8 +433,15 @@ class StrategyVectBase:
 
         return trades
 
-    def run(self) -> tuple:
+    def run(self) -> Tuple[pd.DataFrame, Union[pd.Series, pd.DataFrame]]:
+        """
+        Run the vectorized strategy: compute signals and build trades DataFrame.
 
+        Returns
+        -------
+        Tuple[pd.DataFrame, Union[pd.Series, pd.DataFrame]]
+            (trades, signals): trades DataFrame and signals Series or DataFrame.
+        """
         self.on_start()
 
         signals = self._get_signals(

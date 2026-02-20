@@ -1,34 +1,55 @@
 import os
 import time
 import asyncio
+from pathlib import Path
+from typing import List
 
 import pandas as pd
 from dotenv import load_dotenv
 from binance import Client
 from polygon import RESTClient
 
+load_dotenv()
+
 class AssetsScraper:
     """Class to scrape and store market data for various assets"""
 
-    def __init__(self, market: str):
-        """Initialize the scraper with API clients and directories"""
+    def __init__(self, market: str) -> None:
+        """
+        Initialize the scraper with API clients and database directory for the market.
 
-        load_dotenv()
+        Parameters
+        ----------
+        market : str
+            One of 'crypto', 'stocks', 'forex'.
+
+        Raises
+        ------
+        ValueError
+            If market is not one of the allowed values.
+        """
 
         self.market = market.lower()
         if self.market not in ['crypto', 'stocks', 'forex']:
             raise ValueError("Market must be 'crypto', 'stocks', or 'forex'.")
 
-        self.file_extension = os.getenv('file_extension')
-        self.directory = os.path.join(os.getenv('root_path'), os.getenv(f'path_{self.market}'))
+        self.file_extension = '.parquet'
+        self.directory = Path(__file__).resolve().parents[2] / 'database' / self.market
         os.makedirs(self.directory, exist_ok=True)
         self.assets = self.get_market_assets()
 
         self.client_binance = Client()
         self.client_polygon = RESTClient(api_key=os.getenv('api_key_polygon'))
 
-    def get_market_assets(self) -> list:
-        """Return the list of assets for the specified market"""
+    def get_market_assets(self) -> List[str]:
+        """
+        Return the list of assets for the specified market.
+
+        Returns
+        -------
+        List[str]
+            Asset symbols (e.g. ticker names) for the market.
+        """
         return [
             f.split(self.file_extension)[0]
             for f in os.listdir(self.directory)
@@ -36,7 +57,23 @@ class AssetsScraper:
         ]
 
     def get_data_binance(self, asset: str, start: str, end: str) -> pd.DataFrame:
-        """Fetch historical data from Binance"""
+        """
+        Fetch historical OHLCV data from Binance.
+
+        Parameters
+        ----------
+        asset : str
+            Symbol (e.g. BTC, ETH).
+        start : str
+            Start date 'YYYY-MM-DD'.
+        end : str
+            End date 'YYYY-MM-DD'.
+
+        Returns
+        -------
+        pd.DataFrame
+            OHLCV with Time index; empty DataFrame on error or no data.
+        """
 
         asset_symbol = f"{asset}USDT" if self.market == 'crypto' else asset
 
@@ -83,7 +120,7 @@ class AssetsScraper:
 
         else:
             df = pd.DataFrame()
-            start_date = '2017-01-01'
+            start_date = '2000-01-01'
 
         end_date = (pd.Timestamp.now().normalize() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
         new_data = self.get_data_binance(asset=asset, start=start_date, end=end_date)
@@ -97,8 +134,20 @@ class AssetsScraper:
         else:
             print(f"[Binance] No new data to store for {asset}.")
 
-    def get_data_binance_wrapper(self, asset: str):
-        """Wrapper to fetch Binance data synchronously"""
+    def get_data_binance_wrapper(self, asset: str) -> pd.DataFrame:
+        """
+        Wrapper to fetch Binance data synchronously (from last stored date or 2000-01-01).
+
+        Parameters
+        ----------
+        asset : str
+            Symbol (e.g. BTC, ETH).
+
+        Returns
+        -------
+        pd.DataFrame
+            OHLCV from Binance.
+        """
 
         file_path = os.path.join(self.directory, f'{asset}{self.file_extension}')
 
@@ -106,7 +155,7 @@ class AssetsScraper:
             df = pd.read_parquet(file_path)
             start_date = df.index[-1].normalize().strftime('%Y-%m-%d')
         else:
-            start_date = '2017-01-01'
+            start_date = '2000-01-01'
 
         end_date = (pd.Timestamp.now().normalize() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
 
@@ -136,7 +185,7 @@ class AssetsScraper:
         else:
             print(f"[Binance] No new data to store for {asset}.")
 
-    async def store_all_binance_data(self, assets: list[str]):
+    async def store_all_binance_data(self, assets: List[str]) -> None:
         """Asynchronously store data for all Binance assets"""
 
         tasks = [self.store_data_binance_async(asset) for asset in assets]
@@ -216,7 +265,7 @@ class AssetsScraper:
         else:
             print(f"[Polygon] No new data to store for {asset}.")
 
-    def store_all_polygon_data(self, assets: list[str]):
+    def store_all_polygon_data(self, assets: List[str]) -> None:
         """Store data for all Polygon assets"""
 
         for asset in assets:

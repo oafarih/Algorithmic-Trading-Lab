@@ -4,6 +4,7 @@ import pandas as pd
 import numpy as np
 
 class TradeStatistics:
+    """Compute backtest statistics (returns, drawdown, win rate, profit factor, etc.)."""
 
     def __init__(
             self,
@@ -13,7 +14,22 @@ class TradeStatistics:
             commission: float = 0.0,
             weights: Union[pd.Series, None] = None
         ) -> None:
-        
+        """
+        Initialize with trades and price data for strategy and buy-and-hold stats.
+
+        Parameters
+        ----------
+        trades : pd.DataFrame
+            Trades DataFrame with EntryTime, ExitTime, EntryPrice, ExitPrice, ReturnPct.
+        df : Union[pd.DataFrame, Dict[str, pd.DataFrame]]
+            OHLCV data (single DataFrame or dict of DataFrames for portfolio).
+        market_side : str
+            'long', 'short', or 'both'.
+        commission : float, optional
+            Commission per trade (default 0.0).
+        weights : Union[pd.Series, None], optional
+            Asset weights for portfolio (default None).
+        """
         self.trades = trades
         self.df = df
         self.market_side = market_side
@@ -21,7 +37,14 @@ class TradeStatistics:
         self.weights = self._check_weights(weights)
 
     def bt_stats(self) -> Tuple[pd.Series, pd.DataFrame]:
+        """
+        Compute strategy and buy-and-hold statistics and evolution series.
 
+        Returns
+        -------
+        Tuple[pd.Series, pd.DataFrame]
+            stats: Series of metric names to values; evolution: DataFrame with EquityCurve and Drawdown.
+        """
         if self.trades.empty:
             return pd.Series(), pd.DataFrame()
 

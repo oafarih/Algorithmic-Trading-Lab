@@ -1,20 +1,43 @@
-from typing import Union
+from typing import Any, Dict, Tuple, Type, Union
 
 import pandas as pd
 
-from backtester.data.split import WalkForwardSplit
-from backtester.engine import TradeStatistics, OptimizationModels
+from lab.data.split.walk_forward import WalkForwardSplit
+from lab.engine.statistics import TradeStatistics
+from lab.engine.optimizers import OptimizationModels
+from lab.strategy.blueprint import StrategyBase, StrategyVectBase
 
-class AssetBacktest:
-    """AssetBacktest class to run strategies and optimizations"""
+class AssetTest:
+    """AssetTest class to run strategies and optimizations"""
 
-    def __init__(self, strategy) -> None:
-        """Initialize the backtest with strategy and market side"""
+    def __init__(self, strategy: Type[Union[StrategyBase, StrategyVectBase]]) -> None:
+        """
+        Initialize the single-asset test with a strategy class.
+
+        Parameters
+        ----------
+        strategy : Type[Union[StrategyBase, StrategyVectBase]]
+            Strategy class to run (e.g. SwingStrategyVect).
+        """
         
         self.st = strategy
 
-    def bt_strategy_run(self, data: pd.DataFrame, **kwargs) -> tuple:
-        """Run the backtest strategy on the provided data"""
+    def bt_strategy_run(self, data: pd.DataFrame, **kwargs: Any) -> Union[Tuple[pd.DataFrame, pd.Series], Tuple[pd.DataFrame, pd.Series, pd.DataFrame]]:
+        """
+        Run the strategy backtest on the provided data.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            OHLCV data.
+        **kwargs
+            Passed to the strategy constructor.
+
+        Returns
+        -------
+        Union[Tuple[pd.DataFrame, pd.Series], Tuple[pd.DataFrame, pd.Series, pd.DataFrame]]
+            (trades, stats, evolution) or (empty DataFrame, empty Series) if no trades.
+        """
 
         st = self.st(data=data, **kwargs)
         trades, _ = st.run()
@@ -23,8 +46,26 @@ class AssetBacktest:
         stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         return trades, stats, evolution
 
-    def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs) -> tuple:
-        """Run the strategy optimization on the provided data"""
+    def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs: Any) -> Dict[str, Any]:
+        """
+        Run parameter optimization on the strategy.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            OHLCV data for optimization.
+        objective : str
+            Objective to maximize (e.g. 'Returns_MaxDrawdown').
+        optimizer : str
+            Optimizer name (e.g. 'genetic_algorithm').
+        **kwargs
+            strategy_kwargs and optimizer_kwargs.
+
+        Returns
+        -------
+        Dict[str, Any]
+            Best parameters dict (e.g. from genetic algorithm).
+        """
 
         strategy_kwargs = kwargs.get('strategy_kwargs', {})
         optimizer_kwargs = kwargs.get('optimizer_kwargs', {})
@@ -45,8 +86,33 @@ class AssetBacktest:
             train_idx: Union[pd.DatetimeIndex, list],
             test_idx: Union[pd.DatetimeIndex, list],
             **kwargs
-        ) -> tuple:
+        ) -> Union[Tuple[pd.Series, pd.Series, Dict[str, Any]], Tuple[pd.DataFrame, pd.Series, Dict[str, Any]]]:
+        """
+        Run a forward test on one train/test split.
 
+        Parameters
+        ----------
+        data : pd.DataFrame
+            Full OHLCV dataset.
+        mode : str
+            'continuous' or 'sequential' forward-test mode.
+        objective : str
+            Optimization objective (e.g. 'Returns_MaxDrawdown').
+        optimizer : str
+            Optimizer name (e.g. 'genetic_algorithm').
+        train_idx : Union[pd.DatetimeIndex, list]
+            Index or list of timestamps for training window.
+        test_idx : Union[pd.DatetimeIndex, list]
+            Index or list of timestamps for test window.
+        **kwargs
+            Passed to strategy and optimizer (e.g. strategy_kwargs, optimizer_kwargs).
+
+        Returns
+        -------
+        Union[Tuple[pd.Series, pd.Series, Dict[str, Any]], Tuple[pd.DataFrame, pd.Series, Dict[str, Any]]]
+            If mode is 'continuous': (signal_test, stats_test, opt_kwargs).
+            If mode is 'sequential': (trades_test, stats_test, opt_kwargs).
+        """
         train = data.loc[train_idx]
         test = data.loc[test_idx]
 
@@ -69,9 +135,28 @@ class AssetBacktest:
             objective: str,
             optimizer: str,
             **kwargs
-        ) -> tuple:
-        """Run the walk-forward optimization on the provided data"""
+        ) -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+        """
+        Run walk-forward optimization over multiple train/test splits.
 
+        Parameters
+        ----------
+        data : pd.DataFrame
+            Full OHLCV dataset.
+        mode : str
+            'continuous' or 'sequential'.
+        objective : str
+            Optimization objective.
+        optimizer : str
+            Optimizer name.
+        **kwargs
+            split_kwargs, strategy_kwargs, optimizer_kwargs.
+
+        Returns
+        -------
+        Tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.DataFrame, pd.DataFrame]
+            (trades, stats, evolution, stats_opt, opt_kwargs).
+        """
         split_kwargs = kwargs.get('split_kwargs', {})
         ft_trades, ft_stats, ft_signal, ft_kwargs = [], [], [], []
         ts_split = WalkForwardSplit(df=data, **split_kwargs)

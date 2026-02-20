@@ -1,8 +1,9 @@
+from typing import Union
+
 import pandas as pd
 import numpy as np
 
-from backtester.technical.moving_average import MovingAverage
-from backtester.technical.candlestick_patterns import CandlePatterns
+from lab.technical.moving_average import MovingAverage
 
 class TechnicalAnalysis:
     """Class to perform technical analysis on OHLCV data"""
@@ -18,15 +19,10 @@ class TechnicalAnalysis:
         self._volume = df['Volume']
 
         self.ma = MovingAverage(df)
-        self.cdl = CandlePatterns(df)
 
     def _get_ma(self, series: pd.Series, period: int, ma_type: str, **kwargs) -> pd.Series:
         """Get the moving average for a given period and type."""
         return getattr(self.ma, ma_type)(series, period, **kwargs)
-
-    def _get_cdl(self, pattern: str, **kwargs) -> pd.Series:
-        """Get the candlestick pattern for a given type."""
-        return getattr(self.cdl, pattern)(**kwargs)
 
     def RSI(self, period: int = 10, ma_type: str = 'SMA') -> pd.Series:
         '''
@@ -568,7 +564,7 @@ class TechnicalAnalysis:
         series.name = f'CFO_{period}'
         return series
 
-    def BIAS(self, period: int = 10, ma_type: str = 'SMA') -> pd.Series | pd.DataFrame:
+    def BIAS(self, period: int = 10, ma_type: str = 'SMA') -> Union[pd.Series, pd.DataFrame]:
         '''
         Bias
 
@@ -581,8 +577,8 @@ class TechnicalAnalysis:
 
         Returns
         -------
-        series : pd.Series | pd.DataFrame
-            The bias indicator.
+        Union[pd.Series, pd.DataFrame]
+            The bias indicator (Series for single ma_type, DataFrame for ma_type='ALL').
         '''
         if ma_type == 'ALL':
             ma_functions = [func for func in dir(self.ma) if callable(getattr(self.ma, func)) and not func.startswith("__")]
@@ -745,7 +741,7 @@ class TechnicalAnalysis:
             dataframe[f'KCHANNEL_lower_{period}_{scalar}'] = dataframe[f'KCHANNEL_lower_{period}_{scalar}'] / self._close
         return dataframe
 
-    def UI(self, period: int = 10) -> pd.Series:
+    def UI(self, period: int = 10) -> pd.DataFrame:
         '''
         Ulcer Index
 
@@ -756,8 +752,8 @@ class TechnicalAnalysis:
 
         Returns
         -------
-        series : pd.Series
-            The ulcer index.
+        pd.DataFrame
+            DataFrame with UI_down, UI_up, and UI_osc columns.
         '''
         arr_max = self._close.rolling(window=period).max()
         arr_min = self._close.rolling(window=period).min()
@@ -773,7 +769,7 @@ class TechnicalAnalysis:
         dataframe.columns = [f'UI_down_{period}', f'UI_up_{period}', f'UI_osc_{period}']
         return dataframe
 
-    def RUN(self, period: int = 10, period_fast : int = 10, period_slow: int = 20, ma_type: str = 'SMA') -> pd.DataFrame:
+    def RUN(self, period: int = 10, period_fast: int = 10, period_slow: int = 20, ma_type: str = 'SMA') -> pd.Series:
         '''
         Long and Short Runs
 
@@ -790,8 +786,8 @@ class TechnicalAnalysis:
 
         Returns
         -------
-        dataframe : pd.DataFrame
-            The long and short runs.
+        pd.Series
+            Long/short run signal (1 long, -1 short, 0 neutral).
         '''
         close_diff_fast = self._get_ma(self._close, period_fast, ma_type).diff(period)
         close_diff_slow = self._get_ma(self._close, period_slow, ma_type).diff(period)
@@ -972,7 +968,7 @@ class TechnicalAnalysis:
         dataframe.columns = [f'KDJ_k_{period}', f'KDJ_d_{period}', f'KDJ_j_{period}']
         return dataframe
 
-    def ERI(self, period: int = 10, ma_type: str = 'SMA') -> pd.DataFrame:
+    def ERI(self, period: int = 10, ma_type: str = 'SMA') -> pd.Series:
         '''
         Elder Ray Index
 
@@ -985,7 +981,7 @@ class TechnicalAnalysis:
 
         Returns
         -------
-        series : pd.DataFrame
+        pd.Series
             The elder ray index.
         '''
         ma = self._get_ma(self._close, period, ma_type)
@@ -2036,7 +2032,7 @@ class TechnicalAnalysis:
         series.name = 'CONSECUTIVE'
         return series
 
-    def NW_ENVELOPE(self, period: int = 100, bandwidth: int = 10, pct: float = 0.05):
+    def NW_ENVELOPE(self, period: int = 100, bandwidth: int = 10, pct: float = 0.05) -> pd.DataFrame:
         '''
         Nadaraya-Watson Envelope
 
@@ -2110,43 +2106,3 @@ class TechnicalAnalysis:
             series = np.log(1 + series)
             series.name = f'CUMRETURN_LOG_{period}'
         return series
-
-    def CDL_PATTERN(self, cdl_patterns: str | list[str] = 'all', concatenate: bool = False) -> pd.DataFrame:
-        '''
-        Candlestick Patterns
-
-        Parameters
-        ----------
-        cdl_type : str
-            The type of candlestick pattern.
-        concatenate : bool
-            If True, the candlestick patterns will be concatenated.
-
-        Returns
-        -------
-        dataframe : pd.DataFrame
-            The candlestick patterns.
-        '''
-
-        if isinstance(cdl_patterns, str):
-            if cdl_patterns.lower() == 'all':
-                name = 'CDL_PATTERNS'
-                patterns = self.cdl.cdl_patterns
-            else:
-                patterns = [cdl_patterns]
-
-        elif isinstance(cdl_patterns, list):
-            name = ','.join(cdl_patterns)
-            patterns = cdl_patterns
-
-        patterns = pd.concat([self._get_cdl(cdl_pattern) for cdl_pattern in patterns], axis=1)
-
-        if patterns.shape[1] > 1 and concatenate:
-            series = patterns.replace('', np.nan).apply(lambda row: ','.join(row.dropna().astype(str)), axis=1)
-            series.name = name
-            series = series.astype('category')
-            return series
-        else:
-            dataframe = patterns.replace('', np.nan)
-            dataframe = dataframe.astype('category')
-            return dataframe

@@ -1,13 +1,26 @@
+from typing import Any, Dict, Type, Union
+
 import pandas as pd
 import numpy as np
 import pygad
 
-from backtester.engine.statistics import TradeStatistics
+from lab.engine.statistics import TradeStatistics
+from lab.strategy.blueprint import StrategyBase, StrategyVectBase
 
 class OptimizationModels:
+    """Parameter optimization for strategies (e.g. genetic algorithm)."""
 
-    def __init__(self, strategy, **kwargs) -> None:
-        
+    def __init__(self, strategy: Type[Union[StrategyBase, StrategyVectBase]], **kwargs: Any) -> None:
+        """
+        Initialize the optimizer with a strategy class and default parameter names/bounds.
+
+        Parameters
+        ----------
+        strategy : Type[Union[StrategyBase, StrategyVectBase]]
+            Strategy class to optimize (e.g. SwingStrategyVect).
+        **kwargs : Any
+            Keyword arguments defining parameter names and bounds for the optimizer.
+        """
         self.st = strategy
         self.st_kwargs = kwargs
     
@@ -62,7 +75,24 @@ class OptimizationModels:
 
         return value if isinstance(value, (int, float)) else 0
 
-    def opt_genetic_algorithm(self, data: pd.DataFrame, objective: str, **kwargs):
+    def opt_genetic_algorithm(self, data: pd.DataFrame, objective: str, **kwargs: Any) -> Dict[str, Any]:
+        """
+        Run genetic algorithm optimization to find best strategy parameters.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            OHLCV data to backtest on.
+        objective : str
+            Objective to maximize (e.g. 'Returns_MaxDrawdown').
+        **kwargs : Any
+            Passed to the genetic algorithm (e.g. num_generations, num_parents_mating).
+
+        Returns
+        -------
+        Dict[str, Any]
+            Best solution as a dict mapping parameter names to values.
+        """
 
         def st_fitness_func(ga_instance, solution, solution_idx):
             solution_kwargs = dict(zip(list(self.st_kwargs.keys()), list(solution)))
@@ -74,12 +104,25 @@ class OptimizationModels:
 
         return dict(zip(list(self.st_kwargs.keys()), list(ga_instance.best_solution()[0])))
     
-    def _strategy_run(self, data: pd.DataFrame, **kwargs) -> tuple:
-        """Run the backtest strategy on the provided data"""
+    def _strategy_run(self, data: pd.DataFrame, **kwargs: Any) -> pd.Series:
+        """
+        Run the backtest strategy and return statistics Series.
 
+        Parameters
+        ----------
+        data : pd.DataFrame
+            OHLCV data.
+        **kwargs : Any
+            Strategy constructor arguments.
+
+        Returns
+        -------
+        pd.Series
+            Strategy performance stats (e.g. Returns, Max Drawdown); empty Series if no trades.
+        """
         st = self.st(data=data, **kwargs)
         trades, _ = st.run()
         if trades.empty:
-            return pd.DataFrame(), pd.Series()
+            return pd.Series()
         stats, _ = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         return stats

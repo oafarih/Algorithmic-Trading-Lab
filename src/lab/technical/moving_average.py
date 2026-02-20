@@ -1,23 +1,33 @@
+from typing import Union
+
 import pandas as pd
 import numpy as np
 
 class MovingAverage:
     """Class to calculate various types of moving averages on OHLCV data"""
 
-    def __init__(self, df: pd.DataFrame):
+    def __init__(self, df: pd.DataFrame) -> None:
+        """
+        Initialize with OHLCV DataFrame for column-based MA calculations.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            OHLCV DataFrame (e.g. with 'Close' column).
+        """
         self.df = df
         self.ma_types = [
             'SMA', 'EMA', 'WMA', 'HMA', 'DEMA', 'TEMA', 'TRIMA', 'ZLEMA', 'RMA',
             'FRAMA', 'SINWMA', 'SWMA', 'SSF', 'ALMA', 'KAMA', 'VAMA', 'VWMA', 'NWMA'
         ]
 
-    def SMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def SMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Simple Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -32,13 +42,13 @@ class MovingAverage:
         series = arr.copy()
         return series.rolling(period).mean()
 
-    def EMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def EMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Exponential Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -53,13 +63,13 @@ class MovingAverage:
         series = arr.copy()
         return series.ewm(span=period, adjust=False).mean()
 
-    def WMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def WMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Weighted Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -75,13 +85,13 @@ class MovingAverage:
         weights = np.arange(1, period + 1)
         return series.rolling(period).apply(lambda x: np.dot(x, weights)/weights.sum(), raw=True)
 
-    def HMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def HMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Hull Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -98,13 +108,13 @@ class MovingAverage:
         sqrt_period = int(np.sqrt(period))
         return self.WMA(2*self.WMA(series, half_period) - self.WMA(series, period), sqrt_period)
 
-    def DEMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def DEMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Double Exponential Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -119,13 +129,13 @@ class MovingAverage:
         series = arr.copy()
         return 2*self.EMA(series, period) - self.EMA(self.EMA(series, period), period)
 
-    def TEMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def TEMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Triple Exponential Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -140,13 +150,13 @@ class MovingAverage:
         series = arr.copy()
         return 3*self.EMA(series, period) - 3*self.EMA(self.EMA(series, period), period) + self.EMA(self.EMA(self.EMA(series, period), period), period)
 
-    def TRIMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def TRIMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Triangular Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -162,13 +172,13 @@ class MovingAverage:
         half_period = int(period/2)
         return self.SMA(self.SMA(series, half_period), half_period)
 
-    def ZLEMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def ZLEMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Zero Lag Exponential Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -183,13 +193,13 @@ class MovingAverage:
         series = arr.copy()
         return self.EMA((series + series.diff()), period)
 
-    def RMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def RMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Regularized Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -204,13 +214,13 @@ class MovingAverage:
         series = arr.copy()
         return series.ewm(alpha=1/period, adjust=True).mean()
 
-    def FRAMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def FRAMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Fractal Adaptive Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -246,13 +256,13 @@ class MovingAverage:
 
         return pd.Series(filtered, index=series.index)
 
-    def SINWMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def SINWMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Sine Weighted Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -268,13 +278,13 @@ class MovingAverage:
         weights = np.sin(np.arange(1, period+1) * np.pi / period)
         return series.rolling(period).apply(lambda x: np.dot(x, weights)/weights.sum(), raw=True)
 
-    def SWMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def SWMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Symmetric Weighted Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -296,13 +306,13 @@ class MovingAverage:
 
         return series.rolling(window=period).apply(lambda x: np.dot(x, weights) / weights.sum(), raw=True)
 
-    def SSF(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def SSF(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Ehler's Super Smoother Filter
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -321,13 +331,13 @@ class MovingAverage:
         c1 = 1 - a1 - b1
         return (c1 * series) + (b1 * series.shift(1).bfill()) + (a1 * series.shift(2).bfill())
 
-    def ALMA(self, arr: str | pd.Series = 'Close', period: int = 10, sigma: int = 10, offset: float = 0.85) -> pd.Series:
+    def ALMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10, sigma: int = 10, offset: float = 0.85) -> pd.Series:
         '''
         Arnaud Legoux Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -352,13 +362,13 @@ class MovingAverage:
 
         return series.rolling(window=period, min_periods=period).apply(weighted_average, raw=True)
 
-    def KAMA(self, arr: str | pd.Series = 'Close', period: int = 10, fast: int = 10, slow: int = 20) -> pd.Series:
+    def KAMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10, fast: int = 10, slow: int = 20) -> pd.Series:
         '''
         Kaufman's Adaptive Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -390,13 +400,13 @@ class MovingAverage:
                     kama.append(np.nan)
         return pd.Series(kama, index=series.index)
 
-    def VAMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def VAMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Volume Adjusted Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -418,13 +428,13 @@ class MovingAverage:
         series.name = 'VAMA'
         return series
 
-    def VWMA(self, arr: str | pd.Series = 'Close', period: int = 10) -> pd.Series:
+    def VWMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 10) -> pd.Series:
         '''
         Volume Weighted Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.
@@ -441,13 +451,13 @@ class MovingAverage:
         series.name = 'VWMA'
         return series
 
-    def NWMA(self, arr: str | pd.Series = 'Close', period: int = 100, bandwidth: int = 5) -> pd.Series:
+    def NWMA(self, arr: Union[str, pd.Series] = 'Close', period: int = 100, bandwidth: int = 5) -> pd.Series:
         '''
         Nadaraya-Watson Moving Average
 
         Parameters
         ----------
-        arr : str | pd.Series
+        arr : Union[str, pd.Series]
             The input array to calculate the moving average.
         period : int
             The period of the moving average.

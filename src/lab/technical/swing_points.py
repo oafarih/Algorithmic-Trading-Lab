@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 from scipy.signal import find_peaks
 
-from backtester.technical.technical_analysis import TechnicalAnalysis
+from lab.technical.technical_analysis import TechnicalAnalysis
 
 class SwingPoints:
 

@@ -1,11 +1,20 @@
+from typing import Tuple
+
 import pandas as pd
 import numpy as np
 
 class CandlePatterns:
     """Class to identify various candlestick patterns in OHLCV data"""
 
-    def __init__(self, df: pd.DataFrame):
+    def __init__(self, df: pd.DataFrame) -> None:
+        """
+        Initialize with OHLCV DataFrame for candlestick pattern detection.
 
+        Parameters
+        ----------
+        df : pd.DataFrame
+            OHLCV DataFrame with Open, High, Low, Close, Volume.
+        """
         self.df = df
 
         self._index = df.index
@@ -56,13 +65,13 @@ class CandlePatterns:
         series.name = 'CDL_DOJI'
         return series
 
-    def CDL_HAMMER(self, pct_rng: tuple[float] = (0.05, 0.15), n: int = 50) -> pd.Series:
+    def CDL_HAMMER(self, pct_rng: Tuple[float, float] = (0.05, 0.15), n: int = 50) -> pd.Series:
         '''
         Hammer Candle
 
         Parameters
         ----------
-        pct_rng : tuple[float]
+        pct_rng : Tuple[float, float]
             The percentage range to calculate the hammer candle.
         n : int
             The multiplier to calculate the hammer candle.
@@ -113,13 +122,13 @@ class CandlePatterns:
         series.name = 'CDL_MARUBOZU'
         return series
 
-    def CDL_SPINNING(self, pct_rng: tuple[float] = (0.05, 0.3), n: int = 100) -> pd.Series:
+    def CDL_SPINNING(self, pct_rng: Tuple[float, float] = (0.05, 0.3), n: int = 100) -> pd.Series:
         '''
         Spinning Candle
 
         Parameters
         ----------
-        pct_rng : tuple[float]
+        pct_rng : Tuple[float, float]
             The percentage range to calculate the spinning candle.
         n : int
             The multiplier to calculate the spinning candle.
@@ -143,15 +152,15 @@ class CandlePatterns:
         series.name = 'CDL_SPINNING'
         return series
 
-    def CDL_PIN(self, pct_rng: tuple[float] = (0.05, 0.2), n_rng: tuple[int] = (10, 20)) -> pd.Series:
+    def CDL_PIN(self, pct_rng: Tuple[float, float] = (0.05, 0.2), n_rng: Tuple[int, int] = (10, 20)) -> pd.Series:
         '''
         Pin Candle
 
         Parameters
         ----------
-        pct_rng : tuple[float]
+        pct_rng : Tuple[float, float]
             The percentage range to calculate the pin candle.
-        n_rng : tuple[int]
+        n_rng : Tuple[int, int]
             The range to calculate the pin candle.
 
         Returns
@@ -534,8 +543,8 @@ class CandlePatterns:
 
         Returns
         -------
-        series : pd.Series
-            The fair value gap signal.
+        pd.DataFrame
+            DataFrame with fvg_upper, fvg_lower, fvg_side, fvg_breakaway columns.
         '''
         condition1 = (self.df['High'].shift(1) < self.df['Low'].shift(-1))\
                     & (self.df['High'].shift(1) > self.df['Open'])\
