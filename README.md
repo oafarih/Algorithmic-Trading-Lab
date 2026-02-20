@@ -4,10 +4,10 @@ A comprehensive, back-testing and forward-testing framework for algorithmic trad
 
 ### Core Components
 
-- **Database** (`database/`): Market data storage used by **AssetsLoader** and **AssetsScraper**. Subfolders `crypto/`, `stocks/`, `forex/` contain per-asset parquet files (e.g. `BTC.parquet`).
+- **Database** (`database/`): Market data storage used by **AssetsLoader** and **AssetsScraper**. Subfolders `crypto/`, `stocks/`, `forex/` contain per-asset parquet files (e.g. `BTC.parquet`, `AAPL.parquet`, `EURUSD.parquet`).
 
 - **Data** (`src/lab/data/`): Load, resample, and split market data.
-  - `loader.py`: **AssetsLoader** — time/volume/dollar/Heiken Ashi bars (parquet, CSV, etc.)
+  - `loader.py`: **AssetsLoader** — time/volume/dollar bars (parquet, etc.)
   - `scraper.py`: **AssetsScraper** — data scraping
   - `resampling.py`: **DynamicResample**, **RollingResample** — bar resampling
   - `split/purge.py`: **PurgeSplit** — train/test splitting with purge
@@ -15,19 +15,19 @@ A comprehensive, back-testing and forward-testing framework for algorithmic trad
 
 - **Technical** (`src/lab/technical/`): Indicators and pattern recognition.
   - `technical_analysis.py`: **TechnicalAnalysis** — RSI, ATR, ADX, MACD, Bollinger, etc.
-  - `moving_average.py`: **MovingAverage** — 18+ MA types (SMA, EMA, HMA, ALMA, …)
+  - `moving_average.py`: **MovingAverage** — MA types (SMA, EMA, HMA, ALMA, …)
   - `swing_points.py`: **SwingPoints** — swing detection and retracement
   - `candlestick_patterns.py`: **CandlePatterns** — candlestick pattern recognition
   - `indicator_filter.py`: **IndicatorFilter** — indicator filtering utilities
 
 - **Strategy** (`src/lab/strategy/`): Signal generation and position logic.
   - `blueprint.py`: **StrategyBase** (iterative, bar-by-bar), **StrategyVectBase** (vectorized signals)
-  - `strategies.py`: **MomentumPctAtr**, **MomentumPctAdx**, **SwingStrategyVect**, **DynamicDCA**, **TurtleTrader**, **MomentumPctAtrDC**, **SwingStrategy**
+  - `strategies.py`: **SwingStrategyVect**
 
 - **Engine** (`src/lab/engine/`): Back-testing, Forward-testing and optimization.
   - `asset.py`: **AssetTest** — single-asset run, optimize, walk-forward
   - `portfolio.py`: **PortfolioTest** — multi-asset runs and aggregation
-  - `optimizers.py`: **OptimizationModels** — genetic-algorithm parameter tuning
+  - `optimizers.py`: **OptimizationModels** — parameter tuning
   - `statistics.py`: **TradeStatistics** — returns, drawdown, win rate, profit factor, etc.
 
 ## Project Structure
