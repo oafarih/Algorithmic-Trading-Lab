@@ -57,23 +57,26 @@ class AssetTest:
         objective : str
             Objective to maximize (e.g. 'Returns_MaxDrawdown').
         optimizer : str
-            Optimizer name (e.g. 'genetic_algorithm').
+            Optimizer name (e.g. 'tpe').
         **kwargs
             strategy_kwargs and optimizer_kwargs.
 
         Returns
         -------
         Dict[str, Any]
-            Best parameters dict (e.g. from genetic algorithm).
+            Best parameters dict.
         """
-
         strategy_kwargs = kwargs.get('strategy_kwargs', {})
         optimizer_kwargs = kwargs.get('optimizer_kwargs', {})
 
         opt = OptimizationModels(strategy=self.st, **strategy_kwargs)
 
-        if optimizer == 'genetic_algorithm':
-            opt_kwargs = opt.opt_genetic_algorithm(data, objective, **optimizer_kwargs)
+        if optimizer == 'tpe':
+            opt_kwargs = opt.opt_tpe(data, objective, **optimizer_kwargs)
+        elif optimizer == 'tpe_pruning':
+            opt_kwargs = opt.opt_tpe_with_pruning(data, objective, **optimizer_kwargs)
+        elif optimizer == 'random':
+            opt_kwargs = opt.opt_random(data, objective, **optimizer_kwargs)
 
         return opt_kwargs
 

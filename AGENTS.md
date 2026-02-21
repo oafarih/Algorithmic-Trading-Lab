@@ -66,6 +66,7 @@ Algorithmic_Trading_Lab/
 │           ├── candlestick_patterns.py # CandlePatterns
 │           └── indicator_filter.py     # IndicatorFilter
 ├── setup.py
+├── pyproject.toml
 ├── requirements.txt
 ├── README.md
 ├── AGENTS.md

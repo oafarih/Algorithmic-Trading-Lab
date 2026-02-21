@@ -67,16 +67,16 @@ class PortfolioTest:
 
     def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs: Any) -> Dict[str, Any]:
         """
-        Run parameter optimization on the strategy using the first asset's data.
+        Run parameter optimization on the strategy.
 
         Parameters
         ----------
         data : pd.DataFrame
-            OHLCV data (single asset or concatenated).
+            OHLCV data for optimization.
         objective : str
-            Objective to maximize.
+            Objective to maximize (e.g. 'Returns_MaxDrawdown').
         optimizer : str
-            Optimizer name.
+            Optimizer name (e.g. 'tpe').
         **kwargs
             strategy_kwargs and optimizer_kwargs.
 
@@ -90,8 +90,12 @@ class PortfolioTest:
 
         opt = OptimizationModels(strategy=self.st, **strategy_kwargs)
 
-        if optimizer == 'genetic_algorithm':
-            opt_kwargs = opt.opt_genetic_algorithm(data, objective, **optimizer_kwargs)
+        if optimizer == 'tpe':
+            opt_kwargs = opt.opt_tpe(data, objective, **optimizer_kwargs)
+        elif optimizer == 'tpe_pruning':
+            opt_kwargs = opt.opt_tpe_with_pruning(data, objective, **optimizer_kwargs)
+        elif optimizer == 'random':
+            opt_kwargs = opt.opt_random(data, objective, **optimizer_kwargs)
 
         return opt_kwargs
 
