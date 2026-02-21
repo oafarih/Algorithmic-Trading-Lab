@@ -205,14 +205,104 @@ class AssetsLoader:
 
         Returns
         -------
-        data_heiken_ashi : pd.DataFrame
+        data : pd.DataFrame
             The resampled heiken ashi data based on the given timeframe.
         '''
-        data = self.time_bars(timeframe, freq)
+        df = self.time_bars(timeframe, freq)
 
-        data_heiken_ashi = data.copy()
-        data_heiken_ashi['Close'] = (data['Open'] + data['High'] + data['Low'] + data['Close']) / 4
-        data_heiken_ashi['Open'] = (data['Open'].shift() + data['Close'].shift()).fillna(data['Open'].iloc[0]) / 2
-        data_heiken_ashi['High'] = data[['High', 'Open', 'Close']].max(axis=1)
-        data_heiken_ashi['Low'] = data[['Low', 'Open', 'Close']].min(axis=1)
-        return data_heiken_ashi
+        data = df.copy()
+        data['Close'] = (df['Open'] + df['High'] + df['Low'] + df['Close']) / 4
+        data['Open'] = (df['Open'].shift() + df['Close'].shift()).fillna(df['Open'].iloc[0]) / 2
+        data['High'] = df[['High', 'Open', 'Close']].max(axis=1)
+        data['Low'] = df[['Low', 'Open', 'Close']].min(axis=1)
+        return data
+
+    def dynamic_bars(self, timeframe: str, freq: int) -> pd.DataFrame:
+        '''
+        Dynamic Bars
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            The input data to resample.
+        timeframe : str
+            The timeframe to resample the data.
+        freq : int
+            The frequency to resample the data.
+
+        Returns
+        -------
+        data : pd.DataFrame
+            The resampled data based on the given timeframe.
+        '''
+        tfs = {
+            'year': 'YS',
+            'quarter': 'QS',
+            'month': 'MS',
+            'week': 'W-MON',
+            'day': 'D',
+            'hour': 'h',
+            'minute': 'min'
+        }
+        idx_resample = {
+            'minute': [
+                self.df.index.minute // freq,
+                self.df.index.hour,
+                self.df.index.day,
+                self.df.index.month,
+                self.df.index.quarter,
+                self.df.index.year
+            ],
+            'hour': [
+                self.df.index.hour // freq,
+                self.df.index.day,
+                self.df.index.month,
+                self.df.index.quarter,
+                self.df.index.year
+            ],
+            'day': [
+                self.df.index.day // freq,
+                self.df.index.month,
+                self.df.index.quarter,
+                self.df.index.year
+            ],
+            'month': [
+                self.df.index.month // freq,
+                self.df.index.quarter,
+                self.df.index.year
+            ],
+            'quarter': [
+                self.df.index.quarter // freq,
+                self.df.index.year
+            ],
+            'year': [
+                self.df.index.year // freq
+            ]
+        }
+        
+        tf = f'{freq}{tfs[timeframe]}'
+        data = self.df.groupby(idx_resample[timeframe]).agg({'High': 'cummax', 'Low': 'cummin', 'Volume': 'cumsum'})
+        data = data.join(self.df.resample(tf).agg({'Open': 'first'})).ffill()
+        data['Close'] = self.df['Close']
+        data = data[['Open', 'High', 'Low', 'Close', 'Volume']]
+        return data
+
+    def rolling_bars(self, freq: int) -> pd.DataFrame:
+        '''
+        Rolling Bars
+
+        Parameters
+        ----------
+        freq : int
+            The frequency to resample the data.
+
+        Returns
+        -------
+        data : pd.DataFrame
+            The resampled data based on the given frequency.
+        '''
+        data = self.df.rolling(freq).agg({'High': 'max', 'Low': 'min', 'Volume': 'sum'})
+        data['Open'] = self.df['Open'].shift(freq-1)
+        data['Close'] = self.df['Close']
+        data = data[['Open', 'High', 'Low', 'Close', 'Volume']]
+        return data

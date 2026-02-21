@@ -9,7 +9,6 @@ A comprehensive, back-testing and forward-testing framework for algorithmic trad
 - **Data** (`src/lab/data/`): Load, resample, and split market data.
   - `loader.py`: **AssetsLoader** — time/volume/dollar bars (parquet, etc.)
   - `scraper.py`: **AssetsScraper** — data scraping
-  - `resampling.py`: **DynamicResample**, **RollingResample** — bar resampling
   - `split/purge.py`: **PurgeSplit** — train/test splitting with purge
   - `split/walk_forward.py`: **WalkForwardSplit** — walk-forward windows
 
