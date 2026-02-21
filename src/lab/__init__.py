@@ -2,7 +2,6 @@ from .data.loader import AssetsLoader
 from .data.scraper import AssetsScraper
 from .data.split.purge import PurgeSplit
 from .data.split.walk_forward import WalkForwardSplit
-from .data.resampling import DynamicResample, RollingResample
 
 from .technical.moving_average import MovingAverage
 from .technical.technical_analysis import TechnicalAnalysis
