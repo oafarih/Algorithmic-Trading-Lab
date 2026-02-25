@@ -2,6 +2,7 @@ import pandas as pd
 
 from lab.strategy.blueprint import StrategyVectBase, StrategyBase
 from lab.technical.technical_analysis import TechnicalAnalysis
+from lab.technical.moving_average import MovingAverage
 from lab.technical.swing_points import SwingPoints
 
 class SwingStrategyVect(StrategyVectBase):
@@ -24,16 +25,18 @@ class SwingStrategyVect(StrategyVectBase):
     def on_start(self) -> None:
         """Initialize strategy parameters on start."""
 
-        period = self.kwargs.get('period', 20)
-        period_stop = self.kwargs.get('period_stop', 40)
+        period_swing = self.kwargs.get('period_swing', 48)
+        period_ma = self.kwargs.get('period_ma', 200)
+        period_stop = self.kwargs.get('period_stop', 72)
         pct_entry = self.kwargs.get('pct_entry', 0.1)
 
-        self.swing = SwingPoints(df=self.data).swing_retracement(period=period, pct=pct_entry, lookahead_bias=False)
-        self.trailing_stop = self._close.rolling(window=period_stop).agg(
+        swing = SwingPoints(df=self.data).swing_retracement(period=period_swing, pct=pct_entry, lookahead_bias=False)
+        ema = MovingAverage(df=self.data).EMA(period=period_ma)
+        trailing_stop = self._close.rolling(window=period_stop).agg(
             'min' if self.market_side == 'long' else 'max'
         ).shift(1)
 
-        self.long_entry = (self.swing == -1)
-        self.long_exit = (self._close < self.trailing_stop)
-        self.short_entry = (self.swing == 1)
-        self.short_exit = (self._close > self.trailing_stop)
+        self.long_entry = (swing == -1) & (self._close > ema)
+        self.long_exit = (self._close < trailing_stop)
+        self.short_entry = (swing == 1) & (self._close < ema)
+        self.short_exit = (self._close > trailing_stop)

@@ -3,8 +3,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 import matplotlib.ticker as mtick
-import plotly.graph_objects as go
-import plotly.express as px
 
 class AssetPlot:
 
