@@ -120,7 +120,7 @@ class AssetsScraper:
 
         else:
             df = pd.DataFrame()
-            start_date = '2000-01-01'
+            start_date = '2010-01-01'
 
         end_date = (pd.Timestamp.now().normalize() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
         new_data = self.get_data_binance(asset=asset, start=start_date, end=end_date)
@@ -134,9 +134,15 @@ class AssetsScraper:
         else:
             print(f"[Binance] No new data to store for {asset}.")
 
+    def store_all_binance_data(self, assets: List[str]) -> None:
+        """Store data for all Binance assets"""
+
+        for asset in assets:
+            self.store_data_binance(asset)
+
     def get_data_binance_wrapper(self, asset: str) -> pd.DataFrame:
         """
-        Wrapper to fetch Binance data synchronously (from last stored date or 2000-01-01).
+        Wrapper to fetch Binance data synchronously (from last stored date or 2010-01-01).
 
         Parameters
         ----------
@@ -155,7 +161,7 @@ class AssetsScraper:
             df = pd.read_parquet(file_path)
             start_date = df.index[-1].normalize().strftime('%Y-%m-%d')
         else:
-            start_date = '2000-01-01'
+            start_date = '2010-01-01'
 
         end_date = (pd.Timestamp.now().normalize() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
 
@@ -185,7 +191,7 @@ class AssetsScraper:
         else:
             print(f"[Binance] No new data to store for {asset}.")
 
-    async def store_all_binance_data(self, assets: List[str]) -> None:
+    async def store_all_binance_data_async(self, assets: List[str]) -> None:
         """Asynchronously store data for all Binance assets"""
 
         tasks = [self.store_data_binance_async(asset) for asset in assets]
@@ -275,7 +281,8 @@ class AssetsScraper:
         """Store data for all assets in the specified market"""
 
         if self.market == 'crypto':
-            asyncio.run(self.store_all_binance_data(self.assets))
+            #self.store_all_binance_data(self.assets)
+            asyncio.run(self.store_all_binance_data_async(self.assets))
         elif self.market in ['stocks', 'forex']:
             self.store_all_polygon_data(self.assets)
         else:
