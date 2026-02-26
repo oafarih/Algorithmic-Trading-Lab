@@ -170,7 +170,7 @@ class TradeStatistics:
     def _get_drawdown(self, cumulative_returns: pd.Series) -> pd.Series:
         equity_curve = cumulative_returns + 1
         equity_cumulative_max = equity_curve.cummax()
-        return (equity_curve - equity_cumulative_max) / equity_cumulative_max
+        return (equity_curve - equity_cumulative_max) / equity_cumulative_max.replace(0, 1)
 
     def _get_returns_stats(self, pct_returns: pd.Series) -> pd.Series:
         positive_returns = pct_returns[pct_returns > 0]
@@ -193,22 +193,25 @@ class TradeStatistics:
     
     def _get_profit_factor(self, positive_returns: pd.Series, negative_returns: pd.Series, factor_type: str) -> float:
         if factor_type == 'sum':
-            return (positive_returns.sum() / np.abs(negative_returns.sum())).round(2)
+            denom = np.abs(negative_returns.sum()) or 1
+            return (positive_returns.sum() / denom).round(2)
         elif factor_type == 'mean':
-            return (positive_returns.mean() / np.abs(negative_returns.mean())).round(2)
+            denom = np.abs(negative_returns.mean()) or 1
+            return (positive_returns.mean() / denom).round(2)
     
     def _get_win_rate(self, pct_returns: pd.Series) -> float:
-        return (pct_returns[pct_returns > 0].count() / pct_returns.count()).round(4)
+        denom = pct_returns.count() or 1
+        return (pct_returns[pct_returns > 0].count() / denom).round(4)
     
     def _get_win_loss_ratio(self, positive_returns: pd.Series, negative_returns: pd.Series) -> float:
-        return (positive_returns.count() / negative_returns.count()).round(2)
+        denom = negative_returns.count() or 1
+        return (positive_returns.count() / denom).round(2)
     
     def _get_expectancy(self, pct_returns: pd.Series) -> float:
         win_rate = self._get_win_rate(pct_returns)
-        return (
-            (pct_returns[pct_returns > 0].mean() * win_rate) - 
-            (np.abs(pct_returns[pct_returns < 0].mean()) * (1 - win_rate))
-        ).round(4)
+        avg_win  = pct_returns[pct_returns > 0].mean() or 0
+        avg_loss = np.abs(pct_returns[pct_returns < 0].mean()) or 0
+        return round(avg_win * win_rate - avg_loss * (1 - win_rate), 4)
     
     def _get_equity_stats(self, cumulative_returns: pd.Series, drawdown: pd.Series) -> pd.Series:
         return pd.Series({
