@@ -348,7 +348,6 @@ class StochRSITrendFilter(StrategyVectBase):
     ----------
     period_rsi   : int   RSI inner period      (default 14)
     period_stoch : int   Stoch outer period    (default 14)
-    period_signal: int   Stoch signal period   (default 3)
     stoch_low    : float Oversold level        (default 20)
     stoch_high   : float Overbought level      (default 80)
     stoch_exit   : float Exit RSI level        (default 55)
@@ -364,7 +363,6 @@ class StochRSITrendFilter(StrategyVectBase):
     def on_start(self) -> None:
         period_rsi   = self.kwargs.get('period_rsi',    14)
         period_stoch = self.kwargs.get('period_stoch',  14)
-        period_sig   = self.kwargs.get('period_signal',  3)
         stoch_low    = self.kwargs.get('stoch_low',     20)
         stoch_high   = self.kwargs.get('stoch_high',    80)
         stoch_exit   = self.kwargs.get('stoch_exit',    55)
