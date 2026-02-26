@@ -79,40 +79,26 @@ The diagram below summarizes the main relationships:
 
 ```mermaid
 flowchart LR
-  database["database (parquet)"]
+  database["database (OHLCV)"]
   loader[AssetsLoader]
   scraper[AssetsScraper]
-  splitters[WalkForwardSplit & PurgeSplit]
-  movingAvg[MovingAverage]
-  tech[TechnicalAnalysis]
-  swingPoints[SwingPoints]
-  candles[CandlePatterns]
-  stratBase[StrategyBase]
-  stratVect[StrategyVectBase]
-  swingStrat[SwingStrategyVect]
-  assetTest[AssetTest]
-  portfolioTest[PortfolioTest]
+  splitter[WalkForwardSplit & PurgeSplit]
+  tech[TechnicalAnalysis & MovingAverage & CandlePatterns & SwingPoints]
+  stratBase[StrategyBase & StrategyVectBase]
+  strat[CustomStrategy]
+  test[AssetTest & PortfolioTest]
   optimizers[OptimizationModels]
   stats[TradeStatistics]
 
+  scraper --> database
   database --> loader
-  database --> scraper
-  loader --> splitters
+  loader --> test
   loader --> tech
-  tech --> swingPoints
-  tech --> candles
-  movingAvg --> tech
-  swingPoints --> swingStrat
-  candles --> swingStrat
-  stratVect --> swingStrat
-  swingStrat --> assetTest
-  swingStrat --> portfolioTest
-  assetTest --> stats
-  portfolioTest --> stats
-  assetTest --> optimizers
-  portfolioTest --> optimizers
-  optimizers --> assetTest
-  optimizers --> portfolioTest
+  stratBase --> strat
+  tech --> strat
+  strat --> test
+  optimizers --> test
+  stats --> test
 ```
 
 ## Detailed Module Documentation
