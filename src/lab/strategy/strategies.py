@@ -10,7 +10,7 @@ class EMACrossoverADX(StrategyVectBase):
     """
     EMA Golden/Death Cross with ADX trend-strength gate.
 
-    Timeframe : Daily
+    Timeframe : Hourly
     Market side: long / short / both
 
     Logic
@@ -111,10 +111,10 @@ class RSIBollingerMeanReversion(StrategyVectBase):
         rsi = ta.RSI(period=period_rsi, ma_type='EMA')
         bb  = ta.BBAND(period=period_bb, scalar=scalar_bb)
 
-        self.long_entry  = (rsi < rsi_low)  & (self._close <= bb['BBL'])
-        self.long_exit   = (rsi > rsi_mid)  | (self._close >= bb['BBM'])
-        self.short_entry = (rsi > rsi_high) & (self._close >= bb['BBU'])
-        self.short_exit  = (rsi < rsi_mid)  | (self._close <= bb['BBM'])
+        self.long_entry  = (rsi < rsi_low)  & (self._close <= bb[f'BBAND_lower_{period_bb}_{scalar_bb}'])
+        self.long_exit   = (rsi > rsi_mid)  | (self._close >= bb[f'BBAND_middle_{period_bb}_{scalar_bb}'])
+        self.short_entry = (rsi > rsi_high) & (self._close >= bb[f'BBAND_upper_{period_bb}_{scalar_bb}'])
+        self.short_exit  = (rsi < rsi_mid)  | (self._close <= bb[f'BBAND_middle_{period_bb}_{scalar_bb}'])
 
 class MACDVolumeBreakout(StrategyVectBase):
     """

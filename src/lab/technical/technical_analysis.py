@@ -698,13 +698,19 @@ class TechnicalAnalysis:
         upper = middle + (scalar * std)
         lower = middle - (scalar * std)
         bb_range = upper - lower
-        dataframe = pd.concat([upper, lower, bb_range], axis=1)
+        dataframe = pd.concat([upper, lower, middle, bb_range], axis=1)
         dataframe = dataframe.astype('float')
-        dataframe.columns = [f'BBAND_upper_{period}_{scalar}', f'BBAND_lower_{period}_{scalar}', f'BBAND_range_{period}_{scalar}']
+        dataframe.columns = [
+            f'BBAND_upper_{period}_{scalar}',
+            f'BBAND_lower_{period}_{scalar}',
+            f'BBAND_middle_{period}_{scalar}',
+            f'BBAND_range_{period}_{scalar}'
+        ]
         if normalize:
             dataframe[f'BBAND_range_{period}_{scalar}'] = dataframe[f'BBAND_upper_{period}_{scalar}'] / dataframe[f'BBAND_lower_{period}_{scalar}']
             dataframe[f'BBAND_upper_{period}_{scalar}'] = dataframe[f'BBAND_upper_{period}_{scalar}'] / self._close
             dataframe[f'BBAND_lower_{period}_{scalar}'] = dataframe[f'BBAND_lower_{period}_{scalar}'] / self._close
+            dataframe[f'BBAND_middle_{period}_{scalar}'] = dataframe[f'BBAND_middle_{period}_{scalar}'] / self._close
         return dataframe
 
     def KCHANNEL(self, period: int = 10, scalar: float = 2.0, normalize: bool = False, ma_type: str = 'SMA') -> pd.DataFrame:
