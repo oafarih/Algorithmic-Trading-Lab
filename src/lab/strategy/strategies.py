@@ -166,9 +166,9 @@ class MACDVolumeBreakout(StrategyVectBase):
         macd = ta.MACD(period_fast=period_fast, period_slow=period_slow,
                        period_signal=period_signal, ma_type='EMA')
 
-        macd_line = macd['MACD']
-        signal    = macd['Signal']
-        hist      = macd['Histogram']
+        macd_line = macd[f'MACD_{period_fast}_{period_slow}_{period_signal}']
+        signal    = macd[f'MACD_signal_{period_fast}_{period_slow}_{period_signal}']
+        hist      = macd[f'MACD_hist_{period_fast}_{period_slow}_{period_signal}']
 
         vol_mean     = self._volume.rolling(period_vol).mean()
         high_volume  = self._volume > vol_multiplier * vol_mean
@@ -232,16 +232,16 @@ class IchimokuCloud(StrategyVectBase):
             period_chikou=period_chikou
         )
 
-        tenkan  = ichimoku['Tenkan']
-        kijun   = ichimoku['Kijun']
-        span_a  = ichimoku['SpanA']
-        span_b  = ichimoku['SpanB']
-        chikou  = ichimoku['Chikou']
+        _ichi = f'{period_tenkan}_{period_kijun}_{period_senkou}_{period_chikou}'
+        tenkan  = ichimoku[f'ICHIMOKU_tenkan_{_ichi}']
+        kijun   = ichimoku[f'ICHIMOKU_kijun_{_ichi}']
+        span_a  = ichimoku[f'ICHIMOKU_senkou_a_{_ichi}']
+        span_b  = ichimoku[f'ICHIMOKU_senkou_b_{_ichi}']
+        chikou  = ichimoku[f'ICHIMOKU_chikou_{_ichi}']
 
         cloud_top    = pd.concat([span_a, span_b], axis=1).max(axis=1)
         cloud_bottom = pd.concat([span_a, span_b], axis=1).min(axis=1)
 
-        # Chikou above/below close from period_chikou bars ago
         past_close   = self._close.shift(period_chikou)
         chikou_bull  = chikou > past_close
         chikou_bear  = chikou < past_close
@@ -308,11 +308,10 @@ class VolatilitySqueeze(StrategyVectBase):
                              period_mom=period_mom,
                              scalar_bb=scalar_bb, scalar_kc=scalar_kc)
 
-        # SQUEEZE returns: 'Squeeze' (bool), 'Momentum' (histogram value)
-        in_squeeze = squeeze['Squeeze']
-        momentum   = squeeze['Momentum']
+        _sq = f'{period_bb}_{period_kc}_{period_mom}_{scalar_bb}_{scalar_kc}'
+        in_squeeze = squeeze[f'SQUEEZE_ON_{_sq}']
+        momentum   = squeeze[f'SQUEEZE_{_sq}']
 
-        # Squeeze *just fired* = was in squeeze last bar, not now
         squeeze_fire = in_squeeze.shift(1) & ~in_squeeze
 
         mom_up   = (momentum > 0) & (momentum.shift(1) <= 0)
@@ -373,8 +372,7 @@ class StochRSITrendFilter(StrategyVectBase):
         stoch_rsi = ta.STOCHRSI(period=period_rsi, period_signal=period_stoch, ma_type='SMA')
         ema_trend = ma.EMA(period=period_ema)
 
-        # STOCHRSI returns a DataFrame; take the %K line
-        k = stoch_rsi['K'] if 'K' in stoch_rsi.columns else stoch_rsi.iloc[:, 0]
+        k = stoch_rsi[f'STOCHRSI_{period_rsi}_{period_stoch}']
 
         above_trend = self._close > ema_trend
         below_trend = self._close < ema_trend
@@ -425,12 +423,13 @@ class VortexATRTrend(StrategyVectBase):
         atr_mult      = self.kwargs.get('atr_mult',      2.5)
         period_trail  = self.kwargs.get('period_trail',  20)
 
-        ta      = TechnicalAnalysis(self.data)
-        vortex  = ta.VORTEX(period=period_vortex)
-        atr     = ta.ATR(period=period_atr)
-
-        vi_plus  = vortex['VI+']
-        vi_minus = vortex['VI-']
+        ta  = TechnicalAnalysis(self.data)
+        atr = ta.ATR(period=period_atr)
+        tr_sum = ta.TR().rolling(period_vortex, min_periods=period_vortex).sum()
+        vmp = (self.data['High'] - self.data['Low'].shift()).abs()
+        vmm = (self.data['Low'] - self.data['High'].shift()).abs()
+        vi_plus  = vmp.rolling(period_vortex, min_periods=period_vortex).sum() / tr_sum
+        vi_minus = vmm.rolling(period_vortex, min_periods=period_vortex).sum() / tr_sum
 
         bull_cross = (vi_plus > vi_minus) & (vi_plus.shift(1) <= vi_minus.shift(1))
         bear_cross = (vi_plus < vi_minus) & (vi_plus.shift(1) >= vi_minus.shift(1))
@@ -604,20 +603,16 @@ class SwingCandleCombo(StrategyVectBase):
         atr_stop_mult = self.kwargs.get('atr_stop_mult', 2.0)
         period_trail  = self.kwargs.get('period_trail',  20)
 
-        # --- Swing labels ---
         swing = SwingPoints(df=self.data).swing_retracement(
             period=period_swing, pct=pct_entry, lookahead_bias=False
         )
 
-        # --- Candlestick engulfing patterns ---
         cdl   = CandlePatterns(df=self.data)
-        engulf = cdl.CDL_ENGULFING()        # Returns Series: +1 bull, -1 bear, 0 none
+        engulf = cdl.CDL_ENGULFING()
 
-        # --- Trend EMA ---
         ma        = MovingAverage(self.data)
         ema_trend = ma.EMA(period=period_ma)
 
-        # --- ATR trailing stop ---
         ta            = TechnicalAnalysis(self.data)
         atr           = ta.ATR(period=period_atr)
         rolling_high  = self._close.rolling(period_trail).max().shift(1)
