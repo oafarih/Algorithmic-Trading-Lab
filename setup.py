@@ -11,7 +11,7 @@ setup(
         "python-dotenv",
         "matplotlib",
         "seaborn",
-        "plotly",
         "optuna"
     ],
+
 )
