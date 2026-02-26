@@ -42,7 +42,7 @@ class AssetTest:
         st = self.st(data=data, **kwargs)
         trades, _ = st.run()
         if trades.empty:
-            return pd.DataFrame(), pd.Series()
+            return pd.DataFrame(), pd.Series(), pd.DataFrame()
         stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         return trades, stats, evolution
 

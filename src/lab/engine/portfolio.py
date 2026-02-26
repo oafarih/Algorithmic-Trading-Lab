@@ -60,7 +60,7 @@ class PortfolioTest:
         assets_evolution = pd.concat(assets_evolution, axis=0).reset_index(drop=True) if len(assets_evolution) > 0 else pd.DataFrame()
         
         if assets_trades.empty:
-            return pd.DataFrame(), pd.Series(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+            return pd.Series(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
         stats, evolution = TradeStatistics(trades=assets_trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         return stats, evolution, assets_trades, assets_stats, assets_evolution
