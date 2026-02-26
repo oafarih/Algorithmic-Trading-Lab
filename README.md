@@ -79,7 +79,7 @@ The diagram below summarizes the main relationships:
 
 ```mermaid
 flowchart LR
-  database["database (OHLCV)"]
+  database["Database (OHLCV)"]
   loader[AssetsLoader]
   scraper[AssetsScraper]
   splitter[WalkForwardSplit & PurgeSplit]
@@ -94,7 +94,6 @@ flowchart LR
   database --> loader
   loader --> test
   loader --> tech
-  loader --> splitter
   stratBase --> strat
   tech --> strat
   strat --> test
