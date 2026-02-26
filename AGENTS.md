@@ -46,7 +46,6 @@ Algorithmic_Trading_Lab/
 │       ├── __init__.py          # Package exports (loaders, strategies, engine, technical)
 │       ├── data/
 │       │   ├── loader.py        # AssetsLoader
-│       │   ├── resampling.py    # DynamicResample, RollingResample
 │       │   ├── scraper.py       # AssetsScraper
 │       │   └── split/
 │       │       ├── walk_forward.py   # WalkForwardSplit
@@ -178,15 +177,3 @@ def get_limit_signals(self, df_signals: pd.DataFrame, ...) -> pd.Series:
 - Use `searchsorted` for mapping timestamps to positional indices
 - Use numpy boolean arrays for masks (`np.zeros(..., dtype=bool)`) instead of pandas Series where possible inside hot paths
 - Use `int8` dtype for signal arrays
-
----
-
-## Testing
-- **Framework**: [pytest / unittest — pick one]
-- **Test file location**: [e.g. `tests/`]
-- **Naming**: `test_<module>.py`, test functions as `test_<what_it_does>`
-- **Priority areas to test**:
-  - Signal generation logic (entry/exit correctness)
-  - Limit order SL/TP detection
-  - Return and drawdown calculations
-  - Edge cases: empty data, single trade, overlapping signals, end-of-data forced exit
