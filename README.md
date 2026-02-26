@@ -94,11 +94,13 @@ flowchart LR
   database --> loader
   loader --> test
   loader --> tech
+  loader --> splitter
   stratBase --> strat
   tech --> strat
   strat --> test
   optimizers --> test
   stats --> test
+  splitter --> test
 ```
 
 ## Detailed Module Documentation
