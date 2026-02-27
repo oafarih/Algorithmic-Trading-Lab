@@ -35,7 +35,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
 | **Database** | `database/` | -- | Market data storage (`crypto/`, `stocks/`, `forex/`) as per-asset parquet files |
 | **Data** | `src/lab/data/` | `AssetsLoader`, `AssetsScraper`, `WalkForwardSplit`, `PurgeSplit` | Load, resample, scrape and split market data |
 | **Technical** | `src/lab/technical/` | `TechnicalAnalysis`, `MovingAverage`, `SwingPoints`, `CandlePatterns` | Indicators, moving averages, swing detection, candlestick patterns |
-| **Strategy** | `src/lab/strategy/` | `StrategyBase`, `StrategyVectBase`, 10 built-in strategies | Base classes and ready-to-use signal generation |
+| **Strategy** | `src/lab/strategy/` | `StrategyBase`, `StrategyVectBase`, 5 built-in strategies | Base classes and ready-to-use signal generation |
 | **Engine** | `src/lab/engine/` | `AssetTest`, `PortfolioTest`, `OptimizationModels`, `TradeStatistics` | Back-testing, forward-testing, optimization and KPIs |
 
 ---
@@ -86,7 +86,7 @@ At a high level, the lab follows a **data → features → strategy → engine �
 
 1. **Data layer** -- `AssetsScraper` pulls raw minute bars from Binance/Polygon into `database/` as parquet files, and `AssetsLoader` loads them back as OHLCV DataFrames and optionally resamples them into time/volume/dollar bars.
 2. **Feature layer** -- `MovingAverage` and `TechnicalAnalysis` compute a large library of indicators, while `SwingPoints` and `CandlePatterns` derive higher-level swing labels and candlestick structures.
-3. **Strategy layer** -- Strategies inherit from `StrategyBase` (iterative) or `StrategyVectBase` (vectorized) and transform OHLCV + features into entry/exit signals or trades. The library ships with 10 built-in vectorized strategies spanning trend-following, mean-reversion, momentum and volatility breakout approaches.
+3. **Strategy layer** -- Strategies inherit from `StrategyBase` (iterative) or `StrategyVectBase` (vectorized) and transform OHLCV + features into entry/exit signals or trades. The library ships with 5 built-in vectorized trend-following strategies.
 4. **Engine layer** -- `AssetTest` and `PortfolioTest` coordinate back-tests, forward-tests and walk-forward optimizations using `WalkForwardSplit` (and optionally `PurgeSplit`), `OptimizationModels` for hyperparameter search, and `TradeStatistics` for KPIs and equity curves.
 
 ```mermaid
@@ -269,20 +269,15 @@ Custom strategies **inherit from one of these bases** and, at minimum, implement
 
 ### `strategies.py` -- Built-in Strategies
 
-All 10 strategies **inherit from `StrategyVectBase`**, sharing the same vectorized trade construction, commission handling, and `run()` interface. Each one implements `on_start()` to define `long_entry`, `long_exit`, `short_entry`, and `short_exit` conditions. They are designed as both **ready-to-use strategies** and **templates** for building your own.
+All 5 strategies **inherit from `StrategyVectBase`**, sharing the same vectorized trade construction, commission handling, and `run()` interface. Each one implements `on_start()` to define `long_entry`, `long_exit`, `short_entry`, and `short_exit` conditions. They are designed as both **ready-to-use trend-following strategies** and **templates** for building your own.
 
 | # | Strategy | Style | Timeframe | Key Indicators |
 |---|----------|-------|-----------|----------------|
 | 1 | `EMACrossoverADX` | Trend-following | Daily | EMA (fast/slow), ADX |
-| 2 | `RSIBollingerMeanReversion` | Mean-reversion | Daily | RSI, Bollinger Bands |
-| 3 | `MACDVolumeBreakout` | Momentum breakout | Hourly | MACD, Volume |
-| 4 | `IchimokuCloud` | Trend-following | Daily | Ichimoku (full system) |
-| 5 | `VolatilitySqueeze` | Volatility breakout | Hourly | BB/KC Squeeze, Momentum |
-| 6 | `StochRSITrendFilter` | Mean-reversion | Hourly | StochRSI, EMA trend |
-| 7 | `VortexATRTrend` | Trend-following | Daily | Vortex, ATR trailing stop |
-| 8 | `CCIVWAPReversal` | Mean-reversion | Hourly | CCI, VWAP |
-| 9 | `DualROCMomentum` | Momentum | Daily | ROC (fast/slow), EMA |
-| 10 | `SwingCandleCombo` | Structural | Daily | SwingPoints, Engulfing, EMA, ATR |
+| 2 | `TRIXMomentumTrend` | Momentum trend-following | Daily | TRIX, EMA, ATR trailing stop |
+| 3 | `KAMATrendFollower` | Adaptive MA trend-following | Daily | KAMA, ADX |
+| 4 | `DonchianBreakout` | Channel breakout trend-following | Daily | Donchian Channel, ADX, ATR trailing stop |
+| 5 | `SwingStrategy` | Swing trend-following | Daily | SwingPoints, Trailing stop |
 
 <br>
 
@@ -290,61 +285,31 @@ All 10 strategies **inherit from `StrategyVectBase`**, sharing the same vectoriz
 >
 > EMA Golden/Death Cross filtered by ADX trend strength. Entry requires the fast EMA to cross the slow EMA while ADX confirms a trending market (above `adx_threshold`). Exits on the opposite crossover or when ADX drops below the threshold, cutting exposure in choppy conditions.
 >
-> *Parameters:* `period_fast` (20), `period_slow` (50), `period_adx` (14), `adx_threshold` (25)
+> *Parameters:* `period_fast`, `period_slow`, `period_adx`, `adx_threshold`
 
-> **2 -- `RSIBollingerMeanReversion`**
+> **2 -- `TRIXMomentumTrend`**
 >
-> Oversold/overbought mean-reversion confirmed by Bollinger Band tags. Long when RSI is below the oversold level *and* price touches the lower BB; exits when RSI normalizes to the mid-level or price returns to the BB midline. Short mirror image.
+> TRIX zero-line crossover with an EMA trend filter and ATR trailing stop. TRIX applies triple exponential smoothing before computing the rate of change, filtering out most short-term noise. Entry when TRIX crosses zero in the direction of the EMA trend; exit when TRIX crosses back or price breaches the ATR trailing stop.
 >
-> *Parameters:* `period_rsi` (14), `rsi_low` (30), `rsi_high` (70), `rsi_mid` (50), `period_bb` (20), `scalar_bb` (2.0)
+> *Parameters:* `period_trix`, `period_ema`, `period_atr`, `atr_mult`, `period_trail`
 
-> **3 -- `MACDVolumeBreakout`**
+> **3 -- `KAMATrendFollower`**
 >
-> MACD signal-line crossover confirmed by above-average volume. Entry requires a bullish/bearish MACD cross with a positive/negative histogram *and* volume exceeding a rolling-mean multiplier. Exits when the histogram sign flips or MACD crosses zero.
+> Kaufman Adaptive Moving Average crossover with an ADX trend-strength gate. KAMA self-adjusts its smoothing speed — fast in trending markets, slow in choppy ones — reducing whipsaw naturally. Entry requires a close/KAMA crossover with KAMA slope confirmation and ADX above threshold; exit on the opposite crossover or when ADX drops.
 >
-> *Parameters:* `period_fast` (12), `period_slow` (26), `period_signal` (9), `period_vol` (20), `vol_multiplier` (1.5)
+> *Parameters:* `period_kama`, `fast_kama`, `slow_kama`, `period_adx`, `adx_threshold`
 
-> **4 -- `IchimokuCloud`**
+> **4 -- `DonchianBreakout`**
 >
-> Full Ichimoku Kinko Hyo system with three confirmation layers: Tenkan/Kijun cross (TK cross), price position relative to the Kumo cloud, and Chikou Span vs. historical close. All three must align for entry; exit on the opposite TK cross or when price drops inside/below the cloud.
+> Donchian Channel breakout with ADX trend filter and ATR trailing stop. Turtle-trading inspired — entry fires when price breaks above/below the previous bar's channel boundary while ADX confirms a trending environment. The ADX gate addresses the classic breakout weakness of false signals during consolidation.
 >
-> *Parameters:* `period_tenkan` (9), `period_kijun` (26), `period_senkou` (52), `period_chikou` (26)
+> *Parameters:* `period_dc`, `period_adx`, `adx_threshold`, `period_atr`, `atr_mult`
 
-> **5 -- `VolatilitySqueeze`**
+> **5 -- `SwingStrategy`**
 >
-> Bollinger Band / Keltner Channel squeeze followed by a momentum breakout. A "squeeze" occurs when BBs contract inside KCs (price coiling). Entry fires when the squeeze releases and momentum is directional; exit when momentum reverses or a new squeeze begins.
+> Retracement-based swing points strategy with a trailing stop exit. Entry fires when the swing retracement detector identifies an up-swing (long) or down-swing (short). Exit when price crosses a rolling min/max trailing stop. A simple, structural approach that captures trend continuations after pullbacks.
 >
-> *Parameters:* `period_bb` (20), `period_kc` (20), `period_mom` (12), `scalar_bb` (2.0), `scalar_kc` (1.5)
-
-> **6 -- `StochRSITrendFilter`**
->
-> StochRSI oversold/overbought signals filtered by a long-period EMA trend. Enters only when StochRSI is extreme *and* price is on the right side of the trend EMA, avoiding counter-trend mean-reversion. Exits when StochRSI normalizes or the trend filter flips.
->
-> *Parameters:* `period_rsi` (14), `period_stoch` (14), `period_signal` (3), `stoch_low` (20), `stoch_high` (80), `stoch_exit` (55), `period_ema` (200)
-
-> **7 -- `VortexATRTrend`**
->
-> Vortex indicator crossover with an ATR-based trailing stop. Entry on a bullish/bearish vortex cross; exit on the opposite cross or when price breaches a rolling-high/low minus an ATR multiple. The ATR stop tightens automatically as the position profits.
->
-> *Parameters:* `period_vortex` (14), `period_atr` (14), `atr_mult` (2.5), `period_trail` (20)
-
-> **8 -- `CCIVWAPReversal`**
->
-> CCI extreme readings filtered by VWAP position for intraday mean-reversion. Long when CCI is deeply oversold *and* price is below VWAP; exits on CCI zero-cross or when price exceeds VWAP by a target percentage. Short mirror image.
->
-> *Parameters:* `period_cci` (20), `period_vwap` (20), `cci_threshold` (100), `pct_vwap` (0.005)
-
-> **9 -- `DualROCMomentum`**
->
-> Fast/Slow Rate-of-Change crossover with a long-period EMA directional bias. Entry when fast ROC crosses slow ROC in the direction of the EMA trend; exit on the opposite crossover or when price moves against the trend. Symmetric logic keeps the strategy from sitting through adverse momentum.
->
-> *Parameters:* `period_roc_fast` (10), `period_roc_slow` (30), `period_ema` (100)
-
-> **10 -- `SwingCandleCombo`**
->
-> Swing-point retracements confirmed by bullish/bearish engulfing candles. Entry requires a swing retracement label *and* an engulfing pattern *and* price above/below the trend EMA. Exit on the opposite swing label or when price breaches an ATR-based trailing stop, adaptive to current volatility.
->
-> *Parameters:* `period_swing` (48), `pct_entry` (0.05), `period_ma` (200), `period_atr` (14), `atr_stop_mult` (2.0), `period_trail` (20)
+> *Parameters:* `period`, `period_stop`, `pct_entry`
 
 ---
 
