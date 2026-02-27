@@ -3,6 +3,7 @@ import pandas as pd
 from lab.strategy.blueprint import StrategyVectBase
 from lab.technical.technical_analysis import TechnicalAnalysis
 from lab.technical.moving_average import MovingAverage
+from lab.technical.swing_points import SwingPoints
 
 class EMACrossoverADX(StrategyVectBase):
     """
@@ -266,3 +267,51 @@ class DonchianBreakout(StrategyVectBase):
         self.long_exit   = (self._close < long_trail_stop)  | ~trending
         self.short_entry = breakout_down & trending
         self.short_exit  = (self._close > short_trail_stop) | ~trending
+
+class SwingStrategy(StrategyVectBase):
+    """
+    Retracement-Based Swing Points strategy.
+
+    Market side: long / short
+
+    Logic
+    -----
+    Entry  : Up-swing (-1 signal) for long, down-swing (+1 signal) for short.
+    Exit   : Price crosses trailing stop (rolling min/max).
+
+    Parameters
+    ----------
+    period       : int   Lookback period for swing detection       (default 20)
+    period_stop  : int   Trailing stop period                     (default 40)
+    pct_entry    : float % retracement trigger for swing points   (default 0.1)
+    """
+
+    def __init__(
+        self,
+        data: pd.DataFrame,
+        market_side: str = 'long',
+        commission: float = 0.001,
+        **kwargs
+    ) -> None:
+        self._close = data['Close']
+        super().__init__(data, market_side, commission)
+        self.kwargs = kwargs
+
+    def on_start(self) -> None:
+        period      = self.kwargs.get('period', 20)
+        period_stop = self.kwargs.get('period_stop', 40)
+        pct_entry   = self.kwargs.get('pct_entry', 0.1)
+
+        swing = SwingPoints(df=self.data).swing_retracement(
+            period=period, pct=pct_entry, lookahead_bias=False
+        )
+
+        if self.market_side == 'long':
+            trailing_stop = self._close.rolling(window=period_stop).min().shift(1)
+        else:
+            trailing_stop = self._close.rolling(window=period_stop).max().shift(1)
+
+        self.long_entry  = (swing == -1)
+        self.long_exit   = self._close < trailing_stop
+        self.short_entry = (swing == 1)
+        self.short_exit  = self._close > trailing_stop
