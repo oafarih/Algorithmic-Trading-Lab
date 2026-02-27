@@ -8,8 +8,7 @@ class EMACrossoverADX(StrategyVectBase):
     """
     EMA Golden/Death Cross with ADX trend-strength gate.
 
-    Timeframe : Hourly
-    Market side: long / short / both
+    Market side: long / short
 
     Logic
     -----
@@ -69,8 +68,7 @@ class TRIXMomentumTrend(StrategyVectBase):
     """
     TRIX zero-line crossover with EMA trend filter and ATR trailing stop.
 
-    Timeframe : Daily
-    Market side: long / short / both
+    Market side: long / short
 
     Logic
     -----
@@ -137,13 +135,11 @@ class TRIXMomentumTrend(StrategyVectBase):
         self.short_entry = trix_cross_down & below_trend
         self.short_exit  = trix_cross_up   | (self._close > short_trail_stop)
 
-
 class KAMATrendFollower(StrategyVectBase):
     """
     Kaufman Adaptive Moving Average crossover with ADX trend-strength gate.
 
-    Timeframe : Daily
-    Market side: long / short / both
+    Market side: long / short
 
     Logic
     -----
@@ -203,13 +199,11 @@ class KAMATrendFollower(StrategyVectBase):
         self.short_entry = cross_below & kama_falling & trending
         self.short_exit  = cross_above | ~trending
 
-
 class DonchianBreakout(StrategyVectBase):
     """
     Donchian Channel breakout with ADX trend filter and ATR trailing stop.
 
-    Timeframe : Daily
-    Market side: long / short / both
+    Market side: long / short
 
     Logic
     -----
@@ -275,13 +269,11 @@ class DonchianBreakout(StrategyVectBase):
         self.short_entry = breakout_down & trending
         self.short_exit  = (self._close > short_trail_stop) | ~trending
 
-
 class AroonEMATrend(StrategyVectBase):
     """
     Aroon crossover with EMA trend filter and ATR trailing stop.
 
-    Timeframe : Daily
-    Market side: long / short / both
+    Market side: long / short
 
     Logic
     -----
@@ -306,13 +298,8 @@ class AroonEMATrend(StrategyVectBase):
     atr_mult        : float ATR stop multiplier        (default 2.5)
     """
 
-    def __init__(
-        self,
-        data: pd.DataFrame,
-        market_side: str = 'long',
-        commission: float = 0.001,
-        **kwargs
-    ) -> None:
+    def __init__(self, data: pd.DataFrame, market_side: str = 'both',
+                 commission: float = 0.001, **kwargs) -> None:
         self._close = data['Close']
         super().__init__(data, market_side, commission)
         self.kwargs = kwargs
