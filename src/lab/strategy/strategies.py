@@ -493,10 +493,10 @@ class CCIVWAPReversal(StrategyVectBase):
         cci_cross_up   = (cci > 0) & (cci.shift(1) <= 0)
         cci_cross_down = (cci < 0) & (cci.shift(1) >= 0)
 
-        self.long_entry  = (cci < -cci_threshold) & (self._close < vwap)
-        self.long_exit   = cci_cross_up  | (self._close > vwap * (1 + pct_vwap))
-        self.short_entry = (cci > cci_threshold)  & (self._close > vwap)
-        self.short_exit  = cci_cross_down | (self._close < vwap * (1 - pct_vwap))
+        self.long_entry  = (cci < -cci_threshold) & (vwap > 1)
+        self.long_exit   = cci_cross_up  | (vwap < (1 - pct_vwap))
+        self.short_entry = (cci > cci_threshold)  & (vwap < 1)
+        self.short_exit  = cci_cross_down | (vwap > (1 + pct_vwap))
 
 class DualROCMomentum(StrategyVectBase):
     """
@@ -623,7 +623,7 @@ class SwingCandleCombo(StrategyVectBase):
         above_trend = self._close > ema_trend
         below_trend = self._close < ema_trend
 
-        self.long_entry  = (swing == -1) & (engulf == 1)  & above_trend
+        self.long_entry  = (swing == -1) & (engulf == 'engulfing_bull')  & above_trend
         self.long_exit   = (swing ==  1) | (self._close < long_stop)
-        self.short_entry = (swing ==  1) & (engulf == -1) & below_trend
+        self.short_entry = (swing ==  1) & (engulf == 'engulfing_bear') & below_trend
         self.short_exit  = (swing == -1) | (self._close > short_stop)
