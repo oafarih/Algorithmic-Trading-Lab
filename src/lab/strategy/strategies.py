@@ -124,7 +124,6 @@ class TRIXMomentumTrend(StrategyVectBase):
         above_trend = self._close > ema_trend
         below_trend = self._close < ema_trend
 
-        # --- ATR trailing stops ---
         rolling_high     = self._close.rolling(period_trail).max().shift(1)
         rolling_low      = self._close.rolling(period_trail).min().shift(1)
         long_trail_stop  = rolling_high - atr_mult * atr
@@ -258,7 +257,6 @@ class DonchianBreakout(StrategyVectBase):
         breakout_down = (self._close < dc_lower.shift(1)) & (self._close.shift(1) >= dc_lower.shift(2))
         trending      = adx > adx_threshold
 
-        # --- ATR trailing stops ---
         rolling_high     = self._close.rolling(period_dc).max().shift(1)
         rolling_low      = self._close.rolling(period_dc).min().shift(1)
         long_trail_stop  = rolling_high - atr_mult * atr
@@ -268,72 +266,3 @@ class DonchianBreakout(StrategyVectBase):
         self.long_exit   = (self._close < long_trail_stop)  | ~trending
         self.short_entry = breakout_down & trending
         self.short_exit  = (self._close > short_trail_stop) | ~trending
-
-class AroonEMATrend(StrategyVectBase):
-    """
-    Aroon crossover with EMA trend filter and ATR trailing stop.
-
-    Market side: long / short
-
-    Logic
-    -----
-    Entry  : Aroon Up crosses above Aroon Down  AND  Aroon Up > threshold
-             AND  Close > EMA trend filter (long); mirror for short
-    Exit   : Aroon Down crosses above Aroon Up  OR  Close breaches the
-             ATR trailing stop
-
-    Drawdown control
-    ----------------
-    The Aroon threshold (default 70) ensures entries only when a new
-    high/low is very recent — filtering out weak directional signals.
-    The EMA filter prevents counter-trend entries. The ATR trailing
-    stop caps downside when the directional move exhausts.
-
-    Parameters
-    ----------
-    period_aroon    : int   Aroon period               (default 25)
-    period_ema      : int   Trend EMA period           (default 100)
-    aroon_threshold : float Min Aroon strength to trade(default 70)
-    period_atr      : int   ATR period                 (default 14)
-    atr_mult        : float ATR stop multiplier        (default 2.5)
-    """
-
-    def __init__(self, data: pd.DataFrame, market_side: str = 'both',
-                 commission: float = 0.001, **kwargs) -> None:
-        self._close = data['Close']
-        super().__init__(data, market_side, commission)
-        self.kwargs = kwargs
-
-    def on_start(self) -> None:
-        period_aroon    = self.kwargs.get('period_aroon',     25)
-        period_ema      = self.kwargs.get('period_ema',      100)
-        aroon_threshold = self.kwargs.get('aroon_threshold',  70)
-        period_atr      = self.kwargs.get('period_atr',       14)
-        atr_mult        = self.kwargs.get('atr_mult',         2.5)
-
-        ta = TechnicalAnalysis(self.data)
-        ma = MovingAverage(self.data)
-
-        aroon     = ta.AARON(period=period_aroon)
-        ema_trend = ma.EMA(period=period_ema)
-        atr       = ta.ATR(period=period_atr)
-
-        aroon_up   = aroon[f'AARON_up_{period_aroon}']
-        aroon_down = aroon[f'AARON_down_{period_aroon}']
-
-        bull_cross = (aroon_up > aroon_down) & (aroon_up.shift(1) <= aroon_down.shift(1))
-        bear_cross = (aroon_down > aroon_up) & (aroon_down.shift(1) <= aroon_up.shift(1))
-
-        above_trend = self._close > ema_trend
-        below_trend = self._close < ema_trend
-
-        # --- ATR trailing stops ---
-        rolling_high     = self._close.rolling(period_aroon).max().shift(1)
-        rolling_low      = self._close.rolling(period_aroon).min().shift(1)
-        long_trail_stop  = rolling_high - atr_mult * atr
-        short_trail_stop = rolling_low  + atr_mult * atr
-
-        self.long_entry  = bull_cross & (aroon_up > aroon_threshold)   & above_trend
-        self.long_exit   = bear_cross | (self._close < long_trail_stop)
-        self.short_entry = bear_cross & (aroon_down > aroon_threshold) & below_trend
-        self.short_exit  = bull_cross | (self._close > short_trail_stop)
