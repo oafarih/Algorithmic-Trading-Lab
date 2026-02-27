@@ -10,6 +10,9 @@ dependencies = [
     "matplotlib>=3.10.8",
     "seaborn>=0.13.2",
     "python-dotenv>=1.1.1",
-    "optuna>=4.7.0"
+    "optuna>=4.7.0",
+    "python-binance>=1.0.29",
+    "polygon-api-client>=1.15.3",
+    "pyarrow>=21.0.0"
 ]
 

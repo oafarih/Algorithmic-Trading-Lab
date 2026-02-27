@@ -11,6 +11,9 @@ setup(
         "python-dotenv",
         "matplotlib",
         "seaborn",
+        "python-binance",
+        "polygon-api-client",
+        "pyarrow",
         "optuna"
     ],
 
