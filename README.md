@@ -263,13 +263,13 @@ Custom strategies **inherit from one of these bases** and, at minimum, implement
 
 All 5 strategies **inherit from `StrategyVectBase`**, sharing the same vectorized trade construction, commission handling, and `run()` interface. Each one implements `on_start()` to define `long_entry`, `long_exit`, `short_entry`, and `short_exit` conditions. They are designed as both **ready-to-use trend-following strategies** and **templates** for building your own.
 
-| # | Strategy | Style | Timeframe | Key Indicators |
-|---|----------|-------|-----------|----------------|
-| 1 | `EMACrossoverADX` | Trend-following | Daily | EMA (fast/slow), ADX |
-| 2 | `TRIXMomentumTrend` | Momentum trend-following | Daily | TRIX, EMA, ATR trailing stop |
-| 3 | `KAMATrendFollower` | Adaptive MA trend-following | Daily | KAMA, ADX |
-| 4 | `DonchianBreakout` | Channel breakout trend-following | Daily | Donchian Channel, ADX, ATR trailing stop |
-| 5 | `SwingStrategy` | Swing trend-following | Daily | SwingPoints, Trailing stop |
+| # | Strategy | Style | Key Indicators |
+|---|----------|-------|----------------|
+| 1 | `EMACrossoverADX` | Trend-following | EMA, ADX |
+| 2 | `TRIXMomentumTrend` | Momentum trend-following | TRIX, EMA, ATR trailing stop |
+| 3 | `KAMATrendFollower` | Adaptive MA trend-following | KAMA, ADX |
+| 4 | `DonchianBreakout` | Channel breakout trend-following | Donchian Channel, ADX, ATR trailing stop |
+| 5 | `SwingStrategy` | Swing trend-following | SwingPoints, Trailing stop |
 
 <br>
 
@@ -383,4 +383,5 @@ Dependency chain: `AssetTest` -> `WalkForwardSplit` + `OptimizationModels` + `Tr
 | `ft_optimize(data, ...)` | Per-asset walk-forward splits and optimization, then concatenates all results into portfolio-level `pf_trades`, `pf_stats`, `pf_evolution`, `pf_stats_opt`, `pf_opt_kwargs` |
 
 Both `AssetTest` and `PortfolioTest` rely on a **shared contract**: the strategy type must implement `run()` (like `StrategyBase`/`StrategyVectBase`), and `TradeStatistics` must be able to interpret the resulting trades and underlying OHLCV data to compute KPIs consistently across single-asset and portfolio tests.
+
 
