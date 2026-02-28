@@ -711,7 +711,6 @@ class OptimizationModels:
         ]
         
         for name, opt_func in optimizers:
-            print(f"\nRunning {name}...")
             best_params, _ = opt_func(
                 data=data,
                 objective=objective,
