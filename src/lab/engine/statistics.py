@@ -122,6 +122,10 @@ class TradeStatistics:
 
         entry_positions = df.index.searchsorted(self.trades['EntryTime']) + 1
         exit_positions  = df.index.searchsorted(self.trades['ExitTime']) + 1
+
+        exit_positions = np.minimum(exit_positions, len(df))
+        entry_positions = np.minimum(entry_positions, len(df) - 1)
+
         in_market = np.zeros(len(df), dtype=bool)
         
         for entry_pos, exit_pos in zip(entry_positions, exit_positions):

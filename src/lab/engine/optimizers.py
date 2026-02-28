@@ -656,24 +656,20 @@ class OptimizationModels:
         pd.Series
             Strategy performance stats; empty Series if no trades.
         """
-        try:
-            st = self.st(data=data, **kwargs)
-            trades, _ = st.run()
-            
-            if trades.empty:
-                return pd.Series()
-            
-            stats, _ = TradeStatistics(
-                trades=trades,
-                df=data,
-                market_side=st.market_side,
-                commission=st.commission
-            ).bt_stats()
-            
-            return stats
+        st = self.st(data=data, **kwargs)
+        trades, _ = st.run()
         
-        except Exception as e:
+        if trades.empty:
             return pd.Series()
+        
+        stats, _ = TradeStatistics(
+            trades=trades,
+            df=data,
+            market_side=st.market_side,
+            commission=st.commission
+        ).bt_stats()
+        
+        return stats
 
     def compare_optimizers(
         self,
