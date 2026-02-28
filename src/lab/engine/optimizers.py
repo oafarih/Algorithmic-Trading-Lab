@@ -94,7 +94,7 @@ class OptimizationModels:
         """Calculate the objective value based on the provided statistics and objective type"""
 
         if stats.empty:
-            return -1000
+            return None
 
         if objective in stats.index:
             return stats[objective]
@@ -139,7 +139,7 @@ class OptimizationModels:
 
             value = obj_stats['Avg Profit Factor'] * obj_stats['Number Of Trades'] / obj_stats['Max Drawdown']
 
-        return value if isinstance(value, (int, float)) else -1000
+        return value if isinstance(value, (int, float)) else None
 
     def _create_objective(self, data: pd.DataFrame, objective: str):
         """
@@ -422,11 +422,6 @@ class OptimizationModels:
                     grid_values[param_name] = param_config['choices']
         
         total_trials = np.prod([len(values) for values in grid_values.values()])
-        print(f"Grid search will test {int(total_trials)} combinations")
-        
-        if total_trials > 10000:
-            print("WARNING: Grid search will test more than 10,000 combinations!")
-            print("Consider using TPE or reducing the grid size.")
         
         sampler = GridSampler(grid_values)
         
@@ -497,11 +492,6 @@ class OptimizationModels:
                 )
         
         total_trials = np.prod([len(values) for values in search_space.values()])
-        print(f"Brute force will test {int(total_trials)} combinations")
-        
-        if total_trials > 1000:
-            print("WARNING: Brute force will test more than 1,000 combinations!")
-            print("This may take a very long time. Consider using TPE instead.")
         
         sampler = BruteForceSampler(search_space)
         
@@ -683,7 +673,6 @@ class OptimizationModels:
             return stats
         
         except Exception as e:
-            print(f"Error in backtest: {e}")
             return pd.Series()
 
     def compare_optimizers(
