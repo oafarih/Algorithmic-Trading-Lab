@@ -197,8 +197,6 @@ The high-level `store()` method chooses the appropriate provider based on `marke
 | `VWMA` | Volume Weighted Moving Average |
 | `NWMA` | Nadaraya-Watson Moving Average |
 
-It is used extensively by `TechnicalAnalysis` to implement more complex indicators.
-
 ### `technical_analysis.py` -- `TechnicalAnalysis`
 
 `TechnicalAnalysis` is the **feature factory** of the lab. It wraps OHLCV data plus a `MovingAverage` instance and exposes many families of indicators, all vectorized and returning `Series` or `DataFrame` objects with descriptive names:
@@ -215,8 +213,6 @@ It is used extensively by `TechnicalAnalysis` to implement more complex indicato
 **Pattern / Structure**
 `TDSEQ`, `CONSECUTIVE`, `SQUEEZE`, `BIAS`, `CFO`, `CG`, `COPC`, `QSTICK`, `VBM`, `PGO`, `ERI`, `CCI`, `AO`, `BRAR`, `RETURN`, `CUMRETURN`
 
-These indicators are meant to be composed into strategies directly or via higher-level labelling modules such as `SwingPoints`.
-
 ### `swing_points.py` -- `SwingPoints`
 
 `SwingPoints` builds **supervised labels around swing highs/lows** using close prices (and in one method, ATR from `TechnicalAnalysis`):
@@ -226,8 +222,6 @@ These indicators are meant to be composed into strategies directly or via higher
 | `swing_prominence(period)` | Peak/valley detection via `scipy.signal.find_peaks` with ATR-scaled prominence. Returns `+1` (top), `-1` (bottom), `0` (neutral). |
 | `swing_retracement(period, pct, lookahead_bias)` | Labels points where price has retraced by a percentage from rolling min/max. Supports lookahead and non-lookahead modes. |
 | `swing_window(n_past, n_future, lookahead_bias)` | Purely sign-based rolling window detection over past and future price differences. |
-
-`SwingCandleCombo` uses `swing_retracement` directly to define its entry conditions.
 
 ### `candlestick_patterns.py` -- `CandlePatterns`
 
@@ -241,8 +235,6 @@ These indicators are meant to be composed into strategies directly or via higher
 
 **Structural Features**
 `CDL_FVG` (fair value gaps with side and breakaway flags), `CDL_ORDINAL` and `CDL_ORDINAL_AMPLITUDE` (ordinal pattern encoders for pattern mining)
-
-Most methods return a `Series` of pattern names or a `DataFrame` of numeric features that can be used directly as inputs to trading models or labelling schemes.
 
 ---
 
@@ -271,13 +263,13 @@ Custom strategies **inherit from one of these bases** and, at minimum, implement
 
 All 5 strategies **inherit from `StrategyVectBase`**, sharing the same vectorized trade construction, commission handling, and `run()` interface. Each one implements `on_start()` to define `long_entry`, `long_exit`, `short_entry`, and `short_exit` conditions. They are designed as both **ready-to-use trend-following strategies** and **templates** for building your own.
 
-| # | Strategy | Style | Timeframe | Key Indicators |
-|---|----------|-------|-----------|----------------|
-| 1 | `EMACrossoverADX` | Trend-following | Daily | EMA (fast/slow), ADX |
-| 2 | `TRIXMomentumTrend` | Momentum trend-following | Daily | TRIX, EMA, ATR trailing stop |
-| 3 | `KAMATrendFollower` | Adaptive MA trend-following | Daily | KAMA, ADX |
-| 4 | `DonchianBreakout` | Channel breakout trend-following | Daily | Donchian Channel, ADX, ATR trailing stop |
-| 5 | `SwingStrategy` | Swing trend-following | Daily | SwingPoints, Trailing stop |
+| # | Strategy | Style | Key Indicators |
+|---|----------|-------|----------------|
+| 1 | `EMACrossoverADX` | Trend-following | EMA, ADX |
+| 2 | `TRIXMomentumTrend` | Momentum trend-following | TRIX, EMA, ATR trailing stop |
+| 3 | `KAMATrendFollower` | Adaptive MA trend-following | KAMA, ADX |
+| 4 | `DonchianBreakout` | Channel breakout trend-following | Donchian Channel, ADX, ATR trailing stop |
+| 5 | `SwingStrategy` | Swing trend-following | SwingPoints, Trailing stop |
 
 <br>
 
@@ -391,3 +383,5 @@ Dependency chain: `AssetTest` -> `WalkForwardSplit` + `OptimizationModels` + `Tr
 | `ft_optimize(data, ...)` | Per-asset walk-forward splits and optimization, then concatenates all results into portfolio-level `pf_trades`, `pf_stats`, `pf_evolution`, `pf_stats_opt`, `pf_opt_kwargs` |
 
 Both `AssetTest` and `PortfolioTest` rely on a **shared contract**: the strategy type must implement `run()` (like `StrategyBase`/`StrategyVectBase`), and `TradeStatistics` must be able to interpret the resulting trades and underlying OHLCV data to compute KPIs consistently across single-asset and portfolio tests.
+
+
