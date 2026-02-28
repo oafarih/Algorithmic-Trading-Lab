@@ -1,8 +1,7 @@
-from typing import Dict, Optional, Tuple, Union
+from typing import Dict, Tuple, Union
 
 import pandas as pd
 import numpy as np
-from scipy.stats import t as t_dist
 
 class TradeStatistics:
     """Compute backtest statistics (returns, drawdown, win rate, profit factor, etc.)."""
@@ -56,119 +55,6 @@ class TradeStatistics:
         evolution = pd.concat([st_evolution, bnh_evolution], axis=1).dropna()
 
         return stats, evolution
-
-    def permutation_returns(self, n: int) -> pd.DataFrame:
-        """
-        Permutation resampling of trade returns (shuffle without replacement).
-
-        Generates n random permutations of the observed ReturnPct values,
-        preserving the exact set of returns while breaking temporal ordering.
-        Useful for testing whether path-dependent statistics (e.g. drawdown,
-        streaks) are driven by trade sequencing.
-
-        Parameters
-        ----------
-        n : int
-            Number of permutations to produce.
-
-        Returns
-        -------
-        pd.DataFrame
-            DataFrame where each column is a permuted 'ReturnPct' series.
-            Columns are named 'perm_0', 'perm_1', etc.
-        """
-        returns = self.trades['ReturnPct'].to_numpy(copy=True)
-        shuffles = []
-        for _ in range(n):
-            shuffled = np.copy(returns)
-            np.random.shuffle(shuffled)
-            shuffles.append(pd.Series(shuffled, index=self.trades.index))
-        df_shuffles = pd.concat(shuffles, axis=1)
-        df_shuffles.columns = [f'perm_{i}' for i in range(n)]
-        return df_shuffles
-    
-    def bootstrap_returns(self, n_simulations: int, sample_size: Optional[int] = None) -> pd.DataFrame:
-        """
-        Bootstrap resampling of trade returns (sampling with replacement).
-
-        Draws trade returns from the observed ReturnPct with replacement,
-        allowing some values to appear multiple times and others to be omitted.
-        Useful for estimating confidence intervals around strategy statistics
-        (e.g. mean return, Sharpe ratio).
-
-        Parameters
-        ----------
-        n_simulations : int
-            Number of bootstrap samples to generate.
-        sample_size : int, optional
-            Number of trades per bootstrap sample (defaults to the original
-            number of trades).
-
-        Returns
-        -------
-        pd.DataFrame
-            DataFrame where each column is a bootstrap-resampled return series.
-            Columns are named 'boot_0', 'boot_1', etc.
-        """
-        returns = self.trades['ReturnPct'].to_numpy(copy=True)
-        n_trades = len(returns) if sample_size is None else sample_size
-
-        sims = []
-        for i in range(n_simulations):
-            sim_returns = np.random.choice(returns, size=n_trades, replace=True)
-            sims.append(pd.Series(sim_returns, name=f'boot_{i}'))
-        df_boot = pd.concat(sims, axis=1)
-        df_boot.columns = [f'boot_{i}' for i in range(n_simulations)]
-        return df_boot
-
-    def monte_carlo_returns(self, n_simulations: int, sample_size: Optional[int] = None, dist: str = 'normal') -> pd.DataFrame:
-        """
-        Monte Carlo simulation of trade returns from a fitted parametric distribution.
-
-        Estimates distribution parameters (mean, std) from the observed ReturnPct
-        and generates synthetic return paths. Unlike permutation or bootstrap
-        methods, the simulated values are not constrained to observed data.
-
-        Parameters
-        ----------
-        n_simulations : int
-            Number of Monte Carlo paths to generate.
-        sample_size : int, optional
-            Number of trades per simulated path (defaults to the original
-            number of trades).
-        dist : str, optional
-            Distribution to sample from. Supported: 'normal', 'laplace',
-            'student_t'. Default is 'normal'.
-
-        Returns
-        -------
-        pd.DataFrame
-            DataFrame where each column is a simulated return path.
-            Columns are named 'mc_0', 'mc_1', etc.
-
-        Raises
-        ------
-        ValueError
-            If `dist` is not one of the supported distributions.
-        """
-        supported = ('normal', 'laplace', 'student_t')
-        if dist not in supported:
-            raise ValueError(f"dist must be one of {supported}, got '{dist}'")
-
-        returns = self.trades['ReturnPct']
-        mu, sigma = returns.mean(), returns.std()
-        n_trades = len(returns) if sample_size is None else sample_size
-
-        if dist == 'normal':
-            sims = np.random.normal(loc=mu, scale=sigma, size=(n_trades, n_simulations))
-        elif dist == 'laplace':
-            scale = sigma / np.sqrt(2)
-            sims = np.random.laplace(loc=mu, scale=scale, size=(n_trades, n_simulations))
-        elif dist == 'student_t':
-            params = t_dist.fit(returns)
-            sims = t_dist.rvs(*params, size=(n_trades, n_simulations))
-
-        return pd.DataFrame(sims, columns=[f'mc_{i}' for i in range(n_simulations)])
 
     def _strategy_performance(self) -> Tuple[pd.Series, pd.DataFrame]:
 
