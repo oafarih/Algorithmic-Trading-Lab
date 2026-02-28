@@ -2,7 +2,7 @@ from typing import Any, Dict, Tuple, Type, Union
 
 import pandas as pd
 
-from lab.data.split.walk_forward import WalkForwardSplit
+from lab.data.split import WalkForwardSplit
 from lab.engine.statistics import TradeStatistics
 from lab.engine.optimizers import OptimizationModels
 from lab.strategy.blueprint import StrategyBase, StrategyVectBase
@@ -65,7 +65,7 @@ class PortfolioTest:
         stats, evolution = TradeStatistics(trades=assets_trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
         return stats, evolution, assets_trades, assets_stats, assets_evolution
 
-    def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs: Any) -> Dict[str, Any]:
+    def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs: Any) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Run parameter optimization on the strategy.
 
@@ -82,8 +82,8 @@ class PortfolioTest:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters dict.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters dict and DataFrame of all trial results.
         """
         strategy_kwargs = kwargs.get('strategy_kwargs', {})
         optimizer_kwargs = kwargs.get('optimizer_kwargs', {})
@@ -91,13 +91,21 @@ class PortfolioTest:
         opt = OptimizationModels(strategy=self.st, **strategy_kwargs)
 
         if optimizer == 'tpe':
-            opt_kwargs = opt.opt_tpe(data, objective, **optimizer_kwargs)
+            opt_kwargs, trials_df = opt.opt_tpe(data, objective, **optimizer_kwargs)
         elif optimizer == 'tpe_pruning':
-            opt_kwargs = opt.opt_tpe_with_pruning(data, objective, **optimizer_kwargs)
+            opt_kwargs, trials_df = opt.opt_tpe_with_pruning(data, objective, **optimizer_kwargs)
+        elif optimizer == 'cmaes':
+            opt_kwargs, trials_df = opt.opt_cmaes(data, objective, **optimizer_kwargs)
+        elif optimizer == 'qmc':
+            opt_kwargs, trials_df = opt.opt_qmc(data, objective, **optimizer_kwargs)
         elif optimizer == 'random':
-            opt_kwargs = opt.opt_random(data, objective, **optimizer_kwargs)
+            opt_kwargs, trials_df = opt.opt_random(data, objective, **optimizer_kwargs)
+        elif optimizer == 'grid':
+            opt_kwargs, trials_df = opt.opt_grid(data, objective, **optimizer_kwargs)
+        elif optimizer == 'bruteforce':
+            opt_kwargs, trials_df = opt.opt_bruteforce(data, objective, **optimizer_kwargs)
 
-        return opt_kwargs
+        return opt_kwargs, trials_df
 
     def ft_run(
             self,
@@ -138,7 +146,7 @@ class PortfolioTest:
         train = data.loc[train_idx]
         test = data.loc[test_idx]
 
-        opt_kwargs = self.bt_strategy_optimize(data=train, objective=objective, optimizer=optimizer, **kwargs)
+        opt_kwargs, _ = self.bt_strategy_optimize(data=train, objective=objective, optimizer=optimizer, **kwargs)
 
         if mode == 'continuous':
             st = self.st(data=test, **opt_kwargs)

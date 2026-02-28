@@ -1,4 +1,4 @@
-from typing import Any, List, Dict, Type, Union, Optional
+from typing import Any, List, Dict, Tuple, Type, Union, Optional
 
 import pandas as pd
 import numpy as np
@@ -6,8 +6,6 @@ import optuna
 from optuna.samplers import (
     TPESampler,
     CmaEsSampler,
-    NSGAIISampler,
-    NSGAIIISampler,
     QMCSampler,
     GridSampler,
     RandomSampler,
@@ -61,6 +59,36 @@ class OptimizationModels:
                 )
             if 'type' not in param_config:
                 raise ValueError(f"Parameter '{param_name}' must have 'type' key.")
+
+    def _get_trials_df(self, study: optuna.Study) -> pd.DataFrame:
+        """
+        Extract a clean DataFrame of all trial results from an Optuna study.
+
+        Parameters
+        ----------
+        study : optuna.Study
+            Completed Optuna study.
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame with columns: trial number, objective value(s),
+            and each parameter. Sorted by objective value descending.
+        """
+        records = []
+        for trial in study.trials:
+            row = {}
+            if trial.values is not None and len(trial.values) > 1:
+                for i, v in enumerate(trial.values):
+                    row[f'value_{i}'] = v
+            else:
+                row['value'] = trial.value
+            row.update(trial.params)
+            records.append(row)
+
+        df = pd.DataFrame(records).drop_duplicates().reset_index(drop=True)
+        sort_col = 'value' if 'value' in df.columns else 'value_0'
+        return df.sort_values(sort_col, ascending=False).reset_index(drop=True)
 
     def fn_objective(self, stats: pd.Series, objective: str = 'Returns_MaxDrawdown') -> float:
         """Calculate the objective value based on the provided statistics and objective type"""
@@ -173,7 +201,7 @@ class OptimizationModels:
         timeout: Optional[float] = None,
         show_progress_bar: bool = True,
         **sampler_kwargs: Any
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Tree-structured Parzen Estimator (TPE) optimization.
         
@@ -200,8 +228,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         sampler = TPESampler(**sampler_kwargs)
         
@@ -218,7 +246,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
+        return study.best_params, self._get_trials_df(study)
 
     def opt_cmaes(
         self,
@@ -229,7 +257,7 @@ class OptimizationModels:
         timeout: Optional[float] = None,
         show_progress_bar: bool = True,
         **sampler_kwargs: Any
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Covariance Matrix Adaptation Evolution Strategy (CMA-ES).
         
@@ -257,8 +285,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         sampler = CmaEsSampler(**sampler_kwargs)
         
@@ -275,168 +303,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
-
-    def opt_nsgaii(
-        self,
-        data: pd.DataFrame,
-        objectives: List[str],
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        **sampler_kwargs: Any
-    ) -> List[Dict[str, Any]]:
-        """
-        Non-dominated Sorting Genetic Algorithm II (NSGA-II).
-        
-        **Best for:** Multi-objective optimization (e.g., maximize returns AND minimize drawdown).
-        **Speed:** Medium-slow.
-        **Sample Efficiency:** Good for finding Pareto-optimal solutions.
-
-        Parameters
-        ----------
-        data : pd.DataFrame
-            OHLCV data for backtesting.
-        objectives : List[str]
-            List of objective metrics to optimize (e.g., ['Returns', 'Sharpe Ratio']).
-        n_trials : int
-            Number of trials to run.
-        n_jobs : int
-            Number of parallel jobs.
-        timeout : float, optional
-            Stop after this many seconds.
-        show_progress_bar : bool
-            Show optimization progress.
-        **sampler_kwargs
-            Additional arguments for NSGAIISampler.
-
-        Returns
-        -------
-        List[Dict[str, Any]]
-            List of Pareto-optimal parameter sets.
-        """
-        sampler = NSGAIISampler(**sampler_kwargs)
-        
-        study = optuna.create_study(
-            directions=['maximize'] * len(objectives),
-            sampler=sampler
-        )
-        
-        def multi_objective_func(trial: optuna.Trial) -> List[float]:
-            solution_kwargs = {}
-            
-            for param_name, param_config in self.st_kwargs.items():
-                param_type = param_config['type']
-                
-                if param_type == 'int':
-                    solution_kwargs[param_name] = trial.suggest_int(
-                        param_name, param_config['low'], param_config['high']
-                    )
-                elif param_type == 'float':
-                    solution_kwargs[param_name] = trial.suggest_float(
-                        param_name, param_config['low'], param_config['high'],
-                        log=param_config.get('log', False)
-                    )
-                elif param_type == 'categorical':
-                    solution_kwargs[param_name] = trial.suggest_categorical(
-                        param_name, param_config['choices']
-                    )
-            
-            stats = self._strategy_run(data, **solution_kwargs)
-            
-            return [self.fn_objective(stats, obj) for obj in objectives]
-        
-        study.optimize(
-            multi_objective_func,
-            n_trials=n_trials,
-            n_jobs=n_jobs,
-            timeout=timeout,
-            show_progress_bar=show_progress_bar
-        )
-        
-        # Return all Pareto-optimal solutions
-        return [trial.params for trial in study.best_trials]
-
-    def opt_nsgaiii(
-        self,
-        data: pd.DataFrame,
-        objectives: List[str],
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        **sampler_kwargs: Any
-    ) -> List[Dict[str, Any]]:
-        """
-        Non-dominated Sorting Genetic Algorithm III (NSGA-III).
-        
-        **Best for:** Multi-objective optimization with 3+ objectives.
-        **Speed:** Medium-slow.
-        **Sample Efficiency:** Better than NSGA-II for many objectives.
-
-        Parameters
-        ----------
-        data : pd.DataFrame
-            OHLCV data for backtesting.
-        objectives : List[str]
-            List of objective metrics (3 or more recommended).
-        n_trials : int
-            Number of trials to run.
-        n_jobs : int
-            Number of parallel jobs.
-        timeout : float, optional
-            Stop after this many seconds.
-        show_progress_bar : bool
-            Show optimization progress.
-        **sampler_kwargs
-            Additional arguments for NSGAIIISampler.
-
-        Returns
-        -------
-        List[Dict[str, Any]]
-            List of Pareto-optimal parameter sets.
-        """
-        sampler = NSGAIIISampler(**sampler_kwargs)
-        
-        study = optuna.create_study(
-            directions=['maximize'] * len(objectives),
-            sampler=sampler
-        )
-        
-        def multi_objective_func(trial: optuna.Trial) -> List[float]:
-            solution_kwargs = {}
-            
-            for param_name, param_config in self.st_kwargs.items():
-                param_type = param_config['type']
-                
-                if param_type == 'int':
-                    solution_kwargs[param_name] = trial.suggest_int(
-                        param_name, param_config['low'], param_config['high']
-                    )
-                elif param_type == 'float':
-                    solution_kwargs[param_name] = trial.suggest_float(
-                        param_name, param_config['low'], param_config['high'],
-                        log=param_config.get('log', False)
-                    )
-                elif param_type == 'categorical':
-                    solution_kwargs[param_name] = trial.suggest_categorical(
-                        param_name, param_config['choices']
-                    )
-            
-            stats = self._strategy_run(data, **solution_kwargs)
-            
-            return [self.fn_objective(stats, obj) for obj in objectives]
-        
-        study.optimize(
-            multi_objective_func,
-            n_trials=n_trials,
-            n_jobs=n_jobs,
-            timeout=timeout,
-            show_progress_bar=show_progress_bar
-        )
-        
-        return [trial.params for trial in study.best_trials]
+        return study.best_params, self._get_trials_df(study)
 
     def opt_qmc(
         self,
@@ -447,7 +314,7 @@ class OptimizationModels:
         timeout: Optional[float] = None,
         show_progress_bar: bool = True,
         **sampler_kwargs: Any
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Quasi-Monte Carlo (QMC) Sampler.
         
@@ -474,8 +341,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         sampler = QMCSampler(**sampler_kwargs)
         
@@ -492,7 +359,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
+        return study.best_params, self._get_trials_df(study)
 
     def opt_grid(
         self,
@@ -501,7 +368,7 @@ class OptimizationModels:
         grid_values: Optional[Dict[str, List]] = None,
         n_jobs: int = 1,
         show_progress_bar: bool = True
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Grid Search - exhaustively tests all combinations.
         
@@ -529,8 +396,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         if grid_values is None:
             grid_values = {}
@@ -575,7 +442,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
+        return study.best_params, self._get_trials_df(study)
 
     def opt_bruteforce(
         self,
@@ -583,7 +450,7 @@ class OptimizationModels:
         objective: str = 'Returns_MaxDrawdown',
         n_jobs: int = 1,
         show_progress_bar: bool = True
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Brute Force Search - tests ALL possible combinations (for discrete parameters).
         
@@ -605,8 +472,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         search_space = {}
         
@@ -650,7 +517,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
+        return study.best_params, self._get_trials_df(study)
 
     def opt_random(
         self,
@@ -661,7 +528,7 @@ class OptimizationModels:
         timeout: Optional[float] = None,
         show_progress_bar: bool = True,
         seed: Optional[int] = None
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Random Search.
         
@@ -688,8 +555,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         sampler = RandomSampler(seed=seed)
         
@@ -706,7 +573,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
+        return study.best_params, self._get_trials_df(study)
 
     def opt_tpe_with_pruning(
         self,
@@ -718,7 +585,7 @@ class OptimizationModels:
         show_progress_bar: bool = True,
         pruner: str = 'median',
         **pruner_kwargs: Any
-    ) -> Dict[str, Any]:
+    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         TPE optimization with early stopping (pruning).
         
@@ -749,8 +616,8 @@ class OptimizationModels:
 
         Returns
         -------
-        Dict[str, Any]
-            Best parameters found.
+        Tuple[Dict[str, Any], pd.DataFrame]
+            Best parameters and DataFrame of all trial results.
         """
         if pruner == 'median':
             pruner_obj = MedianPruner(**pruner_kwargs)
@@ -781,7 +648,7 @@ class OptimizationModels:
             show_progress_bar=show_progress_bar
         )
         
-        return study.best_params
+        return study.best_params, self._get_trials_df(study)
     
     def _strategy_run(self, data: pd.DataFrame, **kwargs: Any) -> pd.Series:
         """
@@ -856,7 +723,7 @@ class OptimizationModels:
         
         for name, opt_func in optimizers:
             print(f"\nRunning {name}...")
-            best_params = opt_func(
+            best_params, _ = opt_func(
                 data=data,
                 objective=objective,
                 n_trials=n_trials,
