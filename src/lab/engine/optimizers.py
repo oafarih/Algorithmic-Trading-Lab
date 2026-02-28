@@ -20,6 +20,7 @@ from optuna.pruners import (
     ThresholdPruner,
     PercentilePruner
 )
+optuna.logging.set_verbosity(optuna.logging.CRITICAL)
 
 from lab.engine.statistics import TradeStatistics
 from lab.strategy.blueprint import StrategyBase, StrategyVectBase
