@@ -281,7 +281,6 @@ class AssetsScraper:
         """Store data for all assets in the specified market"""
 
         if self.market == 'crypto':
-            #self.store_all_binance_data(self.assets)
             asyncio.run(self.store_all_binance_data_async(self.assets))
         elif self.market in ['stocks', 'forex']:
             self.store_all_polygon_data(self.assets)
@@ -291,8 +290,8 @@ class AssetsScraper:
 if __name__ == "__main__":
     markets = [
         'crypto',
-        #'stocks',
-        #'forex'
+        'stocks',
+        'forex'
     ]
     for market in markets:
         scraper = AssetsScraper(market)
