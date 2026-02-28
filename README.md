@@ -10,8 +10,8 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
 - [Data](#data-srclabdata)
   - [AssetsLoader](#loaderpy--assetsloader)
   - [AssetsScraper](#scraperpy--assetsscraper)
-  - [WalkForwardSplit](#splitwalk_forwardpy--walkforwardsplit)
-  - [PurgeSplit](#splitpurgepy--purgesplit)
+  - [WalkForwardSplit](#splitpy--walkforwardsplit)
+  - [PurgeSplit](#splitpy--purgesplit)
 - [Technical](#technical-srclabtechnical)
   - [MovingAverage](#moving_averagepy--movingaverage)
   - [TechnicalAnalysis](#technical_analysispy--technicalanalysis)
@@ -22,6 +22,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
   - [Built-in Strategies](#strategiespy--built-in-strategies)
 - [Engine](#engine-srclabengine)
   - [TradeStatistics](#statisticspy--tradestatistics)
+  - [TradeSimulations](#simulationspy--tradesimulations)
   - [OptimizationModels](#optimizerspy--optimizationmodels)
   - [AssetTest](#assetpy--assettest)
   - [PortfolioTest](#portfoliopy--portfoliotest)
@@ -36,7 +37,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
 | **Data** | `src/lab/data/` | `AssetsLoader`, `AssetsScraper`, `WalkForwardSplit`, `PurgeSplit` | Load, resample, scrape and split market data |
 | **Technical** | `src/lab/technical/` | `TechnicalAnalysis`, `MovingAverage`, `SwingPoints`, `CandlePatterns` | Indicators, moving averages, swing detection, candlestick patterns |
 | **Strategy** | `src/lab/strategy/` | `StrategyBase`, `StrategyVectBase`, 5 built-in strategies | Base classes and ready-to-use signal generation |
-| **Engine** | `src/lab/engine/` | `AssetTest`, `PortfolioTest`, `OptimizationModels`, `TradeStatistics` | Back-testing, forward-testing, optimization and KPIs |
+| **Engine** | `src/lab/engine/` | `AssetTest`, `PortfolioTest`, `OptimizationModels`, `TradeStatistics`, `TradeSimulations` | Back-testing, forward-testing, optimization, KPIs and resampling simulations |
 
 ---
 
@@ -54,14 +55,13 @@ Algorithmic_Trading_Lab/
 │       ├── data/
 │       │   ├── loader.py        # AssetsLoader
 │       │   ├── scraper.py       # AssetsScraper
-│       │   └── split/
-│       │       ├── walk_forward.py   # WalkForwardSplit
-│       │       └── purge.py          # PurgeSplit
+│       │   └── split.py         # WalkForwardSplit, PurgeSplit
 │       ├── engine/
 │       │   ├── asset.py              # AssetTest
 │       │   ├── portfolio.py          # PortfolioTest
 │       │   ├── optimizers.py         # OptimizationModels
-│       │   └── statistics.py         # TradeStatistics
+│       │   ├── statistics.py         # TradeStatistics
+│       │   └── simulations.py        # TradeSimulations
 │       ├── strategy/
 │       │   ├── blueprint.py          # StrategyBase, StrategyVectBase
 │       │   └── strategies.py         # 10 built-in strategies
@@ -101,6 +101,7 @@ flowchart LR
   test[AssetTest & PortfolioTest]
   optimizers[OptimizationModels]
   stats[TradeStatistics]
+  simulations[TradeSimulations]
 
   scraper --> database
   database --> loader
@@ -111,6 +112,7 @@ flowchart LR
   strat --> test
   optimizers --> test
   stats --> test
+  simulations --> test
   splitter --> test
 ```
 
@@ -150,7 +152,7 @@ For `stocks` and `forex`, `_fill_missing_bars` fills gaps with flat (0% return) 
 
 The high-level `store()` method chooses the appropriate provider based on `market` and updates all assets in that market.
 
-### `split/walk_forward.py` -- `WalkForwardSplit`
+### `split.py` -- `WalkForwardSplit`
 
 `WalkForwardSplit(df, tf='month', n_train=4, n_test=1, anchored=False, validation=False)` is a generator that converts a time-indexed `DataFrame` into **rolling train/test (and optionally validation) windows**.
 
@@ -160,7 +162,7 @@ The high-level `store()` method chooses the appropriate provider based on `marke
 
 `AssetTest` and `PortfolioTest` use `WalkForwardSplit` as the default splitter for walk-forward optimization.
 
-### `split/purge.py` -- `PurgeSplit`
+### `split.py` -- `PurgeSplit`
 
 `PurgeSplit(df, n_splits=5, embargo=False, validation=False)` is an index-based splitter designed to **reduce look-ahead bias** by inserting gaps ("purging") between train, validation and test segments.
 
@@ -324,6 +326,19 @@ Calling `bt_stats()` returns:
 
 Internally it reconstructs in-market returns by aligning each trade's `EntryTime`/`ExitTime` to the underlying OHLCV index (for single assets or weighted portfolios), and properly handles long/short logic and commissions.
 
+### `simulations.py` -- `TradeSimulations`
+
+`TradeSimulations` provides **resampling and simulation methods** for assessing the robustness of strategy results. It takes a `trades` DataFrame (with at least a `ReturnPct` column) and offers three distinct approaches to generating synthetic return sequences, plus a method to compute KPIs across all simulations at once.
+
+| Method | Technique | Description |
+|--------|-----------|-------------|
+| `permutation_returns(n)` | Permutation resampling | Shuffles observed returns **without replacement**, preserving the exact set of values while breaking temporal ordering. Tests whether path-dependent statistics (drawdown, streaks) are driven by trade sequencing. |
+| `bootstrap_returns(n_simulations, sample_size)` | Bootstrap resampling | Samples observed returns **with replacement**, allowing values to repeat or be omitted. Useful for estimating confidence intervals around strategy statistics (mean return, Sharpe ratio). |
+| `monte_carlo_returns(n_simulations, sample_size, dist)` | Monte Carlo simulation | Generates **synthetic returns** from a fitted parametric distribution (`'normal'`, `'laplace'`, or `'student_t'`). Unlike the other methods, simulated values are not constrained to observed data. |
+| `simulation_stats(df_returns)` | KPI computation | Takes any DataFrame returned by the above methods and computes the same KPIs as `TradeStatistics` (Returns, Max Drawdown, Win Rate, Profit Factor, Expectancy, etc.) for each simulation column, fully vectorized. |
+
+Each generation method returns a `DataFrame` where every column is one simulated return series (`perm_0`, `boot_0`, `mc_0`, ...). `simulation_stats` then returns a `DataFrame` with one row per simulation and columns for each KPI, enabling percentile analysis, p-value computation and confidence interval estimation.
+
 ### `optimizers.py` -- `OptimizationModels`
 
 `OptimizationModels` wraps **Optuna-based hyperparameter search** for any strategy class compatible with `StrategyBase`/`StrategyVectBase`. When you construct it, you pass:
@@ -342,19 +357,19 @@ OptimizationModels(
 
 Available optimization methods:
 
-| Method | Type | Best For |
-|--------|------|----------|
-| `opt_tpe` | Single-objective | General-purpose, most recommended |
-| `opt_cmaes` | Single-objective | Continuous parameter spaces |
-| `opt_qmc` | Single-objective | Better coverage than random |
-| `opt_random` | Single-objective | Baselines, high-dimensional spaces |
-| `opt_grid` | Single-objective | Small search spaces, reproducibility |
-| `opt_bruteforce` | Single-objective | Very small discrete spaces |
-| `opt_tpe_with_pruning` | Single-objective | Fast -- stops bad trials early |
-| `opt_nsgaii` | Multi-objective | 2 objectives (e.g. returns + drawdown) |
-| `opt_nsgaiii` | Multi-objective | 3+ objectives |
+| Method | Best For |
+|--------|----------|
+| `opt_tpe` | General-purpose, most recommended |
+| `opt_cmaes` | Continuous parameter spaces |
+| `opt_qmc` | Better coverage than random |
+| `opt_random` | Baselines, high-dimensional spaces |
+| `opt_grid` | Small search spaces, reproducibility |
+| `opt_bruteforce` | Very small discrete spaces |
+| `opt_tpe_with_pruning` | Fast -- stops bad trials early |
 
-All share the same pattern: build an Optuna `Study`, repeatedly call a dynamically created objective that samples hyperparameters, runs the strategy via `_strategy_run(...)`, and converts `TradeStatistics` into a scalar score via `fn_objective(...)` (e.g. `Returns_MaxDrawdown`, `ProfitFactor_MaxDrawdown`).
+All methods share the same pattern: build an Optuna `Study`, repeatedly call a dynamically created objective that samples hyperparameters, runs the strategy via `_strategy_run(...)`, and converts `TradeStatistics` into a scalar score via `fn_objective(...)` (e.g. `Returns_MaxDrawdown`, `ProfitFactor_MaxDrawdown`).
+
+Every optimizer returns a `Tuple[Dict[str, Any], pd.DataFrame]` -- the best parameters found and a DataFrame containing **all trial results** (trial number, objective value, and parameters for every trial), sorted by objective value descending. This allows inspection of the full optimization landscape beyond just the best result.
 
 `compare_optimizers(...)` provides a quick way to benchmark several optimizers on the same objective.
 
@@ -365,7 +380,7 @@ All share the same pattern: build an Optuna `Study`, repeatedly call a dynamical
 | Method | Description |
 |--------|-------------|
 | `bt_strategy_run(data, **kwargs)` | Instantiates the strategy, runs it, computes stats and equity evolution via `TradeStatistics` |
-| `bt_strategy_optimize(data, objective, optimizer, **kwargs)` | Builds `OptimizationModels` around the strategy and delegates to a chosen optimizer, returning best hyperparameters |
+| `bt_strategy_optimize(data, objective, optimizer, **kwargs)` | Builds `OptimizationModels` around the strategy and delegates to a chosen optimizer, returning `(best_params, trials_df)` |
 | `ft_run(data, mode, objective, optimizer, train_idx, test_idx, **kwargs)` | Single forward-test split: optimizes on `train_idx`, evaluates on `test_idx` in `continuous` (signal roll-up) or `sequential` (trade-based) mode |
 | `ft_optimize(data, mode, objective, optimizer, **kwargs)` | Full walk-forward optimization: iterates `WalkForwardSplit`, calls `ft_run` per window, aggregates global `trades`, `stats`, `evolution`, `stats_opt`, and `opt_kwargs` |
 
@@ -378,7 +393,7 @@ Dependency chain: `AssetTest` -> `WalkForwardSplit` + `OptimizationModels` + `Tr
 | Method | Description |
 |--------|-------------|
 | `bt_strategy_run(data, **kwargs)` | Loops over each asset, runs the strategy per asset, collects per-asset trades/stats/evolution, then computes aggregated portfolio-level stats via `TradeStatistics` with weights |
-| `bt_strategy_optimize(...)` | Identical to the single-asset version, called with one representative asset's data |
+| `bt_strategy_optimize(...)` | Identical to the single-asset version, returns `(best_params, trials_df)` |
 | `ft_run(...)` | Like `AssetTest.ft_run`, applied to one asset's data at a time |
 | `ft_optimize(data, ...)` | Per-asset walk-forward splits and optimization, then concatenates all results into portfolio-level `pf_trades`, `pf_stats`, `pf_evolution`, `pf_stats_opt`, `pf_opt_kwargs` |
 
