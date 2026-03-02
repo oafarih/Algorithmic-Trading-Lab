@@ -73,6 +73,8 @@ class AssetsLoader:
         for col in ['Open', 'High', 'Low']:
             df_reindexed[col] = df_reindexed[col].fillna(df_reindexed['Close'])
 
+        df_reindexed.index.name = 'Time'
+
         return df_reindexed
 
     def time_bars(self, timeframe: str = 'minute', freq: int = 1) -> pd.DataFrame:
@@ -304,5 +306,5 @@ class AssetsLoader:
         data = self.df.rolling(freq).agg({'High': 'max', 'Low': 'min', 'Volume': 'sum'})
         data['Open'] = self.df['Open'].shift(freq-1)
         data['Close'] = self.df['Close']
-        data = data[['Open', 'High', 'Low', 'Close', 'Volume']]
+        data = data[['Open', 'High', 'Low', 'Close', 'Volume']].dropna()
         return data
