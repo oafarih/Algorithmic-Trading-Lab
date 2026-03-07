@@ -37,6 +37,8 @@ class AssetsLoader:
         df = pd.read_parquet(file_path, engine='pyarrow')
         df = self._fill_missing_bars(df) if fill_bars else df[df['Volume'] > 0]
         df.attrs['name'] = self.asset
+        df.attrs['timeframe'] = 'minute'
+        df.attrs['freq'] = 1
 
         return df
 
@@ -103,7 +105,11 @@ class AssetsLoader:
             'minute': 'min'
         }
         if timeframe == 'minute' and freq == 1:
-            return self.df
+            data = self.df.copy()
+            data.attrs.update(self.df.attrs)
+            data.attrs['timeframe'] = 'minute'
+            data.attrs['freq'] = 1
+            return data
         tf = f'{freq}{tfs[timeframe]}'
         data = self.df.resample(
             rule=tf, closed='left', label='left'
@@ -114,6 +120,9 @@ class AssetsLoader:
             'Close': 'last',
             'Volume': 'sum'
         }).dropna()
+        data.attrs.update({k: v for k, v in self.df.attrs.items()})
+        data.attrs['timeframe'] = timeframe
+        data.attrs['freq'] = freq
 
         return data
 
@@ -213,6 +222,7 @@ class AssetsLoader:
         df = self.time_bars(timeframe, freq)
 
         data = df.copy()
+        data.attrs.update(df.attrs)
         data['Close'] = (df['Open'] + df['High'] + df['Low'] + df['Close']) / 4
         data['Open'] = (df['Open'].shift() + df['Close'].shift()).fillna(df['Open'].iloc[0]) / 2
         data['High'] = df[['High', 'Open', 'Close']].max(axis=1)
@@ -287,6 +297,9 @@ class AssetsLoader:
         data = data.join(self.df.resample(tf).agg({'Open': 'first'})).ffill()
         data['Close'] = self.df['Close']
         data = data[['Open', 'High', 'Low', 'Close', 'Volume']]
+        data.attrs.update({k: v for k, v in self.df.attrs.items()})
+        data.attrs['timeframe'] = timeframe
+        data.attrs['freq'] = freq
         return data
 
     def rolling_bars(self, freq: int) -> pd.DataFrame:
