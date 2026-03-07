@@ -4,7 +4,6 @@ import pandas as pd
 import numpy as np
 from scipy.stats import t as t_dist
 
-
 class TradeSimulations:
     """Resampling and simulation methods for trade return analysis."""
 

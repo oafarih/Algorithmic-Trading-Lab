@@ -132,7 +132,6 @@ def WalkForwardSplit(
             if len(train_idx) > 0 and len(test_idx) > 0:
                 yield(train_idx, test_idx)
 
-
 def PurgeSplit(
         df: pd.DataFrame,
         n_splits: int = 5,
