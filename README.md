@@ -26,6 +26,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
   - [OptimizationModels](#optimizerspy--optimizationmodels)
   - [AssetTest](#assetpy--assettest)
   - [PortfolioTest](#portfoliopy--portfoliotest)
+- [Batch execution (run.py)](#batch-execution-runpy--parallel-tests)
 
 ---
 
@@ -36,7 +37,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
 | **Database** | `database/` | -- | Market data storage (`crypto/`, `stocks/`, `forex/`) as per-asset parquet files |
 | **Data** | `src/lab/data/` | `AssetsLoader`, `AssetsScraper`, `WalkForwardSplit`, `PurgeSplit` | Load, resample, scrape and split market data |
 | **Technical** | `src/lab/technical/` | `TechnicalAnalysis`, `MovingAverage`, `SwingPoints`, `CandlePatterns` | Indicators, moving averages, swing detection, candlestick patterns |
-| **Strategy** | `src/lab/strategy/` | `StrategyBase`, `StrategyVectBase`, 5 built-in strategies | Base classes and ready-to-use signal generation |
+| **Strategy** | `src/lab/strategy/` | `StrategyBase`, `StrategyVectBase`, built-in strategies | Base classes and ready-to-use signal generation |
 | **Engine** | `src/lab/engine/` | `AssetTest`, `PortfolioTest`, `OptimizationModels`, `TradeStatistics`, `TradeSimulations` | Back-testing, forward-testing, optimization, KPIs and resampling simulations |
 
 ---
@@ -50,6 +51,7 @@ Algorithmic_Trading_Lab/
 │   ├── stocks/                  # e.g. AAPL.parquet, MSFT.parquet
 │   └── forex/                   # e.g. EURUSD.parquet, USDJPY.parquet
 ├── src/
+│   ├── run.py                   # Parallel batch runner (joblib) for multi-strategy/asset/timeframe tests
 │   └── lab/
 │       ├── __init__.py          # Package exports
 │       ├── data/
@@ -64,7 +66,7 @@ Algorithmic_Trading_Lab/
 │       │   └── simulations.py        # TradeSimulations
 │       ├── strategy/
 │       │   ├── blueprint.py          # StrategyBase, StrategyVectBase
-│       │   └── strategies.py         # 10 built-in strategies
+│       │   └── strategies.py         # Built-in strategies
 │       └── technical/
 │           ├── technical_analysis.py # TechnicalAnalysis
 │           ├── moving_average.py     # MovingAverage
@@ -86,7 +88,7 @@ At a high level, the lab follows a **data → features → strategy → engine �
 
 1. **Data layer** -- `AssetsScraper` pulls raw minute bars from Binance/Polygon into `database/` as parquet files, and `AssetsLoader` loads them back as OHLCV DataFrames and optionally resamples them into time/volume/dollar bars.
 2. **Feature layer** -- `MovingAverage` and `TechnicalAnalysis` compute a large library of indicators, while `SwingPoints` and `CandlePatterns` derive higher-level swing labels and candlestick structures.
-3. **Strategy layer** -- Strategies inherit from `StrategyBase` (iterative) or `StrategyVectBase` (vectorized) and transform OHLCV + features into entry/exit signals or trades. The library ships with 5 built-in vectorized trend-following strategies.
+3. **Strategy layer** -- Strategies inherit from `StrategyBase` (iterative) or `StrategyVectBase` (vectorized) and transform OHLCV + features into entry/exit signals or trades. The library includes built-in strategies in `strategies.py`, all built on the blueprint classes.
 4. **Engine layer** -- `AssetTest` and `PortfolioTest` coordinate back-tests, forward-tests and walk-forward optimizations using `WalkForwardSplit` (and optionally `PurgeSplit`), `OptimizationModels` for hyperparameter search, and `TradeStatistics` for KPIs and equity curves.
 
 ```mermaid
@@ -122,7 +124,7 @@ flowchart LR
 
 ### `loader.py` -- `AssetsLoader`
 
-`AssetsLoader` loads OHLCV data for a single asset from `database/<market>/` (where `<market>` is one of `crypto`, `stocks`, `forex`) and exposes it as a `DataFrame` in `self.df` with the asset name stored in `df.attrs['name']`. It validates the `market` argument and raises a clear error if the parquet file for the requested asset does not exist.
+`AssetsLoader` loads OHLCV data for a single asset from `database/<market>/` (where `<market>` is one of `crypto`, `stocks`, `forex`) and exposes it as a `DataFrame` in `self.df` with the asset name in `df.attrs['name']`. It validates the `market` argument and raises a clear error if the parquet file for the requested asset does not exist. For time-based bars, the loader sets `df.attrs['timeframe']` and `df.attrs['freq']` on the returned DataFrame (e.g. `'minute'`/`5` for 5-minute bars). These attrs are used downstream by `TradeStatistics` to compute timeframe-aware annualized metrics.
 
 Once loaded, it can transform the raw minute bars into several bar types:
 
@@ -263,47 +265,7 @@ Custom strategies **inherit from one of these bases** and, at minimum, implement
 
 ### `strategies.py` -- Built-in Strategies
 
-All 5 strategies **inherit from `StrategyVectBase`**, sharing the same vectorized trade construction, commission handling, and `run()` interface. Each one implements `on_start()` to define `long_entry`, `long_exit`, `short_entry`, and `short_exit` conditions. They are designed as both **ready-to-use trend-following strategies** and **templates** for building your own.
-
-| # | Strategy | Style | Key Indicators |
-|---|----------|-------|----------------|
-| 1 | `EMACrossoverADX` | Trend-following | EMA, ADX |
-| 2 | `TRIXMomentumTrend` | Momentum trend-following | TRIX, EMA, ATR trailing stop |
-| 3 | `KAMATrendFollower` | Adaptive MA trend-following | KAMA, ADX |
-| 4 | `DonchianBreakout` | Channel breakout trend-following | Donchian Channel, ADX, ATR trailing stop |
-| 5 | `SwingStrategy` | Swing trend-following | SwingPoints, Trailing stop |
-
-<br>
-
-> **1 -- `EMACrossoverADX`**
->
-> EMA Golden/Death Cross filtered by ADX trend strength. Entry requires the fast EMA to cross the slow EMA while ADX confirms a trending market (above `adx_threshold`). Exits on the opposite crossover or when ADX drops below the threshold, cutting exposure in choppy conditions.
->
-> *Parameters:* `period_fast`, `period_slow`, `period_adx`, `adx_threshold`
-
-> **2 -- `TRIXMomentumTrend`**
->
-> TRIX zero-line crossover with an EMA trend filter and ATR trailing stop. TRIX applies triple exponential smoothing before computing the rate of change, filtering out most short-term noise. Entry when TRIX crosses zero in the direction of the EMA trend; exit when TRIX crosses back or price breaches the ATR trailing stop.
->
-> *Parameters:* `period_trix`, `period_ema`, `period_atr`, `atr_mult`, `period_trail`
-
-> **3 -- `KAMATrendFollower`**
->
-> Kaufman Adaptive Moving Average crossover with an ADX trend-strength gate. KAMA self-adjusts its smoothing speed — fast in trending markets, slow in choppy ones — reducing whipsaw naturally. Entry requires a close/KAMA crossover with KAMA slope confirmation and ADX above threshold; exit on the opposite crossover or when ADX drops.
->
-> *Parameters:* `period_kama`, `fast_kama`, `slow_kama`, `period_adx`, `adx_threshold`
-
-> **4 -- `DonchianBreakout`**
->
-> Donchian Channel breakout with ADX trend filter and ATR trailing stop. Turtle-trading inspired — entry fires when price breaks above/below the previous bar's channel boundary while ADX confirms a trending environment. The ADX gate addresses the classic breakout weakness of false signals during consolidation.
->
-> *Parameters:* `period_dc`, `period_adx`, `adx_threshold`, `period_atr`, `atr_mult`
-
-> **5 -- `SwingStrategy`**
->
-> Retracement-based swing points strategy with a trailing stop exit. Entry fires when the swing retracement detector identifies an up-swing (long) or down-swing (short). Exit when price crosses a rolling min/max trailing stop. A simple, structural approach that captures trend continuations after pullbacks.
->
-> *Parameters:* `period`, `period_stop`, `pct_entry`
+The lab ships with **built-in strategies** in `strategies.py`. They are all built on the classes in `blueprint.py` (`StrategyBase` for iterative, bar-by-bar logic, or `StrategyVectBase` for vectorized signal generation and trade construction). You can use them as-is or as templates; the set of strategies may change as you add or remove implementations.
 
 ---
 
@@ -314,17 +276,17 @@ All 5 strategies **inherit from `StrategyVectBase`**, sharing the same vectorize
 `TradeStatistics` centralizes the calculation of **strategy KPIs and equity curves**. It takes:
 
 - A `trades` `DataFrame` with at least `EntryTime`, `ExitTime`, `EntryPrice`, `ExitPrice`, `ReturnPct`.
-- Either a single OHLCV `DataFrame` or a `Dict[str, DataFrame]` for portfolios.
-- `market_side` (`'long'`, `'short'`, or `'both'`), `commission`, and optional asset `weights`.
+- Either a single OHLCV `DataFrame` or a `Dict[str, DataFrame]` for portfolios (with optional `timeframe` and `freq` in `df.attrs` for annualization).
+- `market_side` (`'long'`, `'short'`, or `'both'`), `commission`, optional asset `weights`, and optional `risk_free_rate` for ratio calculations.
 
 Calling `bt_stats()` returns:
 
 | Output | Contents |
 |--------|----------|
-| `stats` (Series) | `Returns`, `Max Drawdown`, `Avg Drawdown`, `Number Of Trades`, `Win Rate`, `Win Loss Ratio`, `Profit Factor`, `Avg Profit Factor`, `Avg Positive/Negative Return`, `Expectancy`, `Max/Min/Std Returns` -- plus equivalent `BnH` (buy-and-hold) metrics |
+| `stats` (Series) | `Returns`, `Max Drawdown`, `Avg Drawdown`, `Number Of Trades`, `Win Rate`, `Win Loss Ratio`, `Profit Factor`, `Avg Profit Factor`, `Avg Positive/Negative Return`, `Expectancy`, `Max/Min/Std Returns` — plus equivalent `BnH` (buy-and-hold) metrics for returns and drawdowns only. When OHLCV has `attrs['timeframe']` and `attrs['freq']`, **strategy-only** annualized metrics are added: `Annualized Return`, `Annualized Volatility`, `Sharpe Ratio`, `Sortino Ratio`, `Calmar Ratio` (not computed for BnH). |
 | `evolution` (DataFrame) | Strategy equity curve and drawdown, buy-and-hold equity curve and drawdown |
 
-Internally it reconstructs in-market returns by aligning each trade's `EntryTime`/`ExitTime` to the underlying OHLCV index (for single assets or weighted portfolios), and properly handles long/short logic and commissions.
+Internally it reconstructs in-market returns by aligning each trade's `EntryTime`/`ExitTime` to the underlying OHLCV index (for single assets or weighted portfolios), infers periods-per-year from the data attrs for correct annualization across timeframes (e.g. 5min, 1h, 1d), and properly handles long/short logic and commissions.
 
 ### `simulations.py` -- `TradeSimulations`
 
@@ -399,4 +361,15 @@ Dependency chain: `AssetTest` -> `WalkForwardSplit` + `OptimizationModels` + `Tr
 
 Both `AssetTest` and `PortfolioTest` rely on a **shared contract**: the strategy type must implement `run()` (like `StrategyBase`/`StrategyVectBase`), and `TradeStatistics` must be able to interpret the resulting trades and underlying OHLCV data to compute KPIs consistently across single-asset and portfolio tests.
 
+---
+
+## Batch execution (`run.py` — parallel tests)
+
+`run.py` is a **wrapper script** for running many backtests and forward tests in a **parallelized** way. It leverages **all CPU cores** on your machine (via `joblib.Parallel`) so that each combination of strategy, asset, market, timeframe, and frequency runs as a separate job.
+
+- **`run_strategy(...)`** — For one (strategy, asset, market, timeframe, freq) configuration: loads OHLCV with `AssetsLoader.time_bars()`, runs `AssetTest.bt_strategy_optimize()` for backtest optimization, then `AssetTest.bt_strategy_run()` with the best params, writes backtest results to `results/<strategy>/<freq><timeframe>/<asset>/back_test/`, then runs walk-forward forward-test via `ft_optimize()` and writes forward-test results to `forward_test/`.
+- **`main(name, asset, market, timeframe, freq)`** — Resolves the strategy from `STRATEGY_REGISTRY` by name, sets objective/optimizer/split options, and calls `run_strategy` with those defaults.
+- **`if __name__ == '__main__'`** — Builds a list of jobs: every combination of (strategy, asset, market, timeframe, freq) from the registry, asset list, and timeframe/freq list. It then runs **`Parallel(n_jobs=32, backend='loky')(delayed(main)(...) for ... in jobs)`**, so up to 32 jobs run in parallel (tune `n_jobs` to match your core count). Results are written under `results/` in the structure above.
+
+Use this script when you want to sweep strategies, assets, and timeframes in one go without running each configuration by hand; the parallelization makes full sweeps practical on multi-core machines.
 
