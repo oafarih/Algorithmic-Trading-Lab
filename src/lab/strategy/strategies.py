@@ -3,7 +3,6 @@ import pandas as pd
 from lab.strategy.blueprint import StrategyVectBase
 from lab.technical.technical_analysis import TechnicalAnalysis
 from lab.technical.moving_average import MovingAverage
-from lab.technical.swing_points import SwingPoints
 
 class EMACrossoverADX(StrategyVectBase):
     """
@@ -13,10 +12,10 @@ class EMACrossoverADX(StrategyVectBase):
 
     Logic
     -----
-    Entry  : Fast EMA crosses above (long) / below (short) Slow EMA
-             AND ADX > adx_threshold  (confirming a trending market)
-    Exit   : Opposite EMA crossover  OR  ADX drops below adx_threshold
-             (market became choppy — exit quickly to avoid whipsaw losses)
+    Entry: Fast EMA crosses above (long)/below (short) Slow EMA
+    AND ADX > adx_threshold (confirming a trending market)
+    Exit: Opposite EMA crossover OR ADX drops below adx_threshold
+    (market became choppy — exit quickly to avoid whipsaw losses)
 
     Drawdown control
     ----------------
@@ -33,12 +32,12 @@ class EMACrossoverADX(StrategyVectBase):
     """
 
     def __init__(
-        self,
-        data: pd.DataFrame,
-        market_side: str = 'long',
-        commission: float = 0.001,
-        **kwargs
-    ) -> None:
+            self,
+            data: pd.DataFrame,
+            market_side: str = 'long',
+            commission: float = 0.001,
+            **kwargs
+        ) -> None:
         self._close = data['Close']
         super().__init__(data, market_side, commission)
         self.kwargs = kwargs
@@ -48,6 +47,14 @@ class EMACrossoverADX(StrategyVectBase):
         period_slow   = self.kwargs.get('period_slow',    50)
         period_adx    = self.kwargs.get('period_adx',     14)
         adx_threshold = self.kwargs.get('adx_threshold',  25)
+
+        if period_fast > period_slow:
+            index = self.data.index
+            self.long_entry  = pd.Series(False, index=index)
+            self.long_exit   = pd.Series(False, index=index)
+            self.short_entry = pd.Series(False, index=index)
+            self.short_exit  = pd.Series(False, index=index)
+            return
 
         ma  = MovingAverage(self.data)
         ta  = TechnicalAnalysis(self.data)
@@ -73,10 +80,9 @@ class TRIXMomentumTrend(StrategyVectBase):
 
     Logic
     -----
-    Entry  : TRIX crosses above zero (long) / below zero (short)
-             AND Close is on the right side of the EMA trend filter
-    Exit   : TRIX crosses back through zero  OR  Close breaches the
-             ATR trailing stop (rolling high/low minus ATR multiple)
+    Entry: TRIX crosses above zero (long)/below zero (short)
+    AND Close is on the right side of the EMA trend filter
+    Exit: TRIX crosses back through zero OR Close breaches the ATR trailing stop (rolling high/low minus ATR multiple)
 
     Drawdown control
     ----------------
@@ -95,12 +101,12 @@ class TRIXMomentumTrend(StrategyVectBase):
     """
 
     def __init__(
-        self,
-        data: pd.DataFrame,
-        market_side: str = 'long',
-        commission: float = 0.001,
-        **kwargs
-    )-> None:
+            self,
+            data: pd.DataFrame,
+            market_side: str = 'long',
+            commission: float = 0.001,
+            **kwargs
+        ) -> None:
         self._close = data['Close']
         super().__init__(data, market_side, commission)
         self.kwargs = kwargs
@@ -143,10 +149,9 @@ class KAMATrendFollower(StrategyVectBase):
 
     Logic
     -----
-    Entry  : Close crosses above (long) / below (short) KAMA
-             AND KAMA is rising (long) / falling (short)
-             AND ADX > adx_threshold  (confirming a trending market)
-    Exit   : Close crosses back through KAMA  OR  ADX drops below threshold
+    Entry: Close crosses above (long)/below (short) KAMA
+    AND KAMA is rising (long)/falling (short) AND ADX > adx_threshold (confirming a trending market)
+    Exit: Close crosses back through KAMA OR ADX drops below threshold
 
     Drawdown control
     ----------------
@@ -165,12 +170,12 @@ class KAMATrendFollower(StrategyVectBase):
     """
 
     def __init__(
-        self,
-        data: pd.DataFrame,
-        market_side: str = 'long',
-        commission: float = 0.001,
-        **kwargs
-    ) -> None:
+            self,
+            data: pd.DataFrame,
+            market_side: str = 'long',
+            commission: float = 0.001,
+            **kwargs
+        ) -> None:
         self._close = data['Close']
         super().__init__(data, market_side, commission)
         self.kwargs = kwargs
@@ -207,9 +212,10 @@ class DonchianBreakout(StrategyVectBase):
 
     Logic
     -----
-    Entry  : Close breaks above (long) / below (short) previous bar's
-             Donchian Channel boundary  AND  ADX > adx_threshold
-    Exit   : Close breaches ATR trailing stop  OR  ADX drops below threshold
+    Entry: Close breaks above (long)/below (short) previous bar's Donchian Channel boundary
+    AND ADX > adx_threshold
+    Exit: Close breaches ATR trailing stop
+    OR ADX drops below threshold
 
     Drawdown control
     ----------------
@@ -228,12 +234,12 @@ class DonchianBreakout(StrategyVectBase):
     """
 
     def __init__(
-        self,
-        data: pd.DataFrame,
-        market_side: str = 'long',
-        commission: float = 0.001,
-        **kwargs
-    ) -> None:
+            self,
+            data: pd.DataFrame,
+            market_side: str = 'long',
+            commission: float = 0.001,
+            **kwargs
+        ) -> None:
         self._close = data['Close']
         super().__init__(data, market_side, commission)
         self.kwargs = kwargs
@@ -268,50 +274,44 @@ class DonchianBreakout(StrategyVectBase):
         self.short_entry = breakout_down & trending
         self.short_exit  = (self._close > short_trail_stop) | ~trending
 
-class SwingStrategy(StrategyVectBase):
-    """
-    Retracement-Based Swing Points strategy.
-
-    Market side: long / short
-
-    Logic
-    -----
-    Entry  : Up-swing (-1 signal) for long, down-swing (+1 signal) for short.
-    Exit   : Price crosses trailing stop (rolling min/max).
-
-    Parameters
-    ----------
-    period       : int   Lookback period for swing detection       (default 20)
-    period_stop  : int   Trailing stop period                     (default 40)
-    pct_entry    : float % retracement trigger for swing points   (default 0.1)
-    """
-
-    def __init__(
-        self,
-        data: pd.DataFrame,
-        market_side: str = 'long',
-        commission: float = 0.001,
-        **kwargs
-    ) -> None:
-        self._close = data['Close']
-        super().__init__(data, market_side, commission)
-        self.kwargs = kwargs
-
-    def on_start(self) -> None:
-        period      = self.kwargs.get('period', 20)
-        period_stop = self.kwargs.get('period_stop', 40)
-        pct_entry   = self.kwargs.get('pct_entry', 0.1)
-
-        swing = SwingPoints(df=self.data).swing_retracement(
-            period=period, pct=pct_entry, lookahead_bias=False
-        )
-
-        if self.market_side == 'long':
-            trailing_stop = self._close.rolling(window=period_stop).min().shift(1)
-        else:
-            trailing_stop = self._close.rolling(window=period_stop).max().shift(1)
-
-        self.long_entry  = (swing == -1)
-        self.long_exit   = self._close < trailing_stop
-        self.short_entry = (swing == 1)
-        self.short_exit  = self._close > trailing_stop
+STRATEGY_REGISTRY = {
+    'EMACrossoverADX': {
+        'class': EMACrossoverADX,
+        'strategy_kwargs': {
+            'period_fast':   {'type': 'int',   'low': 4,   'high': 500,  'step': 2},
+            'period_slow':   {'type': 'int',   'low': 4,   'high': 300,  'step': 2},
+            'period_adx':    {'type': 'int',   'low': 4,   'high': 100,  'step': 1},
+            'adx_threshold': {'type': 'float', 'low': 5.0, 'high': 50.0, 'step': 1.0},
+        }
+    },
+    'TRIXMomentumTrend': {
+        'class': TRIXMomentumTrend,
+        'strategy_kwargs': {
+            'period_trix':   {'type': 'int',   'low': 4,   'high': 200,  'step': 2},
+            'period_ema':    {'type': 'int',   'low': 4,   'high': 200,  'step': 2},
+            'period_atr':    {'type': 'int',   'low': 4,   'high': 50,   'step': 1},
+            'atr_mult':      {'type': 'float', 'low': 1.0, 'high': 10.0, 'step': 0.5},
+            'period_trail':  {'type': 'int',   'low': 4,   'high': 50,   'step': 1},
+        }
+    },
+    'KAMATrendFollower': {
+        'class': KAMATrendFollower,
+        'strategy_kwargs': {
+            'period_kama':     {'type': 'int',   'low': 4,   'high': 300,  'step': 2},
+            'fast_kama':       {'type': 'int',   'low': 2,   'high': 10,   'step': 1},
+            'slow_kama':       {'type': 'int',   'low': 10,  'high': 50,   'step': 1},
+            'period_adx':      {'type': 'int',   'low': 4,   'high': 100,  'step': 1},
+            'adx_threshold':   {'type': 'float', 'low': 5.0, 'high': 50.0, 'step': 1.0},
+        }
+    },
+    'DonchianBreakout': {
+        'class': DonchianBreakout,
+        'strategy_kwargs': {
+            'period_dc':      {'type': 'int',   'low': 4,    'high': 200,   'step': 2},
+            'period_adx':     {'type': 'int',   'low': 4,    'high': 100,   'step': 1},
+            'adx_threshold':  {'type': 'float', 'low': 5.0,  'high': 50.0,  'step': 1.0},
+            'period_atr':     {'type': 'int',   'low': 4,    'high': 100,   'step': 1},
+            'atr_mult':       {'type': 'float', 'low': 1.0,  'high': 10.0,  'step': 0.5},
+        }
+    },
+}
