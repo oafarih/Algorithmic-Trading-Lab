@@ -144,18 +144,29 @@ class PortfolioTest:
             If mode is 'sequential': (trades_test, stats_test, opt_kwargs).
         """
         train = data.loc[train_idx]
-        test = data.loc[test_idx]
+        test = data.loc[list(train_idx)+list(test_idx)]
 
         opt_kwargs, _ = self.bt_strategy_optimize(data=train, objective=objective, optimizer=optimizer, **kwargs)
 
         if mode == 'continuous':
             st = self.st(data=test, **opt_kwargs)
             trades_test, signal_test = st.run()
+            
+            test = test.loc[test_idx]
+            trades_test = trades_test.loc[trades_test['EntryTime'] >= min(test_idx)]
+            signal_test = signal_test.loc[test_idx]
+            
             stats_test, _ = TradeStatistics(trades=trades_test, df=test, market_side=st.market_side, commission=st.commission).bt_stats()
             return signal_test, stats_test, opt_kwargs
         
         elif mode == 'sequential':
-            trades_test, stats_test, _ = self.bt_strategy_run(test, **opt_kwargs)
+            st = self.st(data=test, **opt_kwargs)
+            trades_test, _ = st.run()
+            
+            test = test.loc[test_idx]
+            trades_test = trades_test.loc[trades_test['EntryTime'] >= min(test_idx)]
+            
+            stats_test, _ = TradeStatistics(trades=trades_test, df=test, market_side=st.market_side, commission=st.commission).bt_stats()
             return trades_test, stats_test, opt_kwargs
 
     def ft_optimize(

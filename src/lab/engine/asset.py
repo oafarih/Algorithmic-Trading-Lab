@@ -38,12 +38,13 @@ class AssetTest:
         Union[Tuple[pd.DataFrame, pd.Series], Tuple[pd.DataFrame, pd.Series, pd.DataFrame]]
             (trades, stats, evolution) or (empty DataFrame, empty Series) if no trades.
         """
-
         st = self.st(data=data, **kwargs)
         trades, _ = st.run()
         if trades.empty:
             return pd.DataFrame(), pd.Series(), pd.DataFrame()
-        stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+        stats, evolution = TradeStatistics(
+            trades=trades, df=data, market_side=st.market_side, commission=st.commission
+        ).bt_stats()
         return trades, stats, evolution
 
     def bt_strategy_optimize(self, data: pd.DataFrame, objective: str, optimizer: str, **kwargs: Any) -> Tuple[Dict[str, Any], pd.DataFrame]:
@@ -125,18 +126,33 @@ class AssetTest:
             If mode is 'sequential': (trades_test, stats_test, opt_kwargs).
         """
         train = data.loc[train_idx]
-        test = data.loc[test_idx]
+        test = data.loc[list(train_idx)+list(test_idx)]
 
         opt_kwargs, _ = self.bt_strategy_optimize(data=train, objective=objective, optimizer=optimizer, **kwargs)
 
         if mode == 'continuous':
             st = self.st(data=test, **opt_kwargs)
             trades_test, signal_test = st.run()
-            stats_test, _ = TradeStatistics(trades=trades_test, df=test, market_side=st.market_side, commission=st.commission).bt_stats()
+            
+            test = test.loc[test_idx]
+            trades_test = trades_test.loc[trades_test['EntryTime'] >= min(test_idx)]
+            signal_test = signal_test.loc[test_idx]
+            
+            stats_test, _ = TradeStatistics(
+                trades=trades_test, df=test, market_side=st.market_side, commission=st.commission
+            ).bt_stats()
             return signal_test, stats_test, opt_kwargs
         
         elif mode == 'sequential':
-            trades_test, stats_test, _ = self.bt_strategy_run(test, **opt_kwargs)
+            st = self.st(data=test, **opt_kwargs)
+            trades_test, _ = st.run()
+            
+            test = test.loc[test_idx]
+            trades_test = trades_test.loc[trades_test['EntryTime'] >= min(test_idx)]
+            
+            stats_test, _ = TradeStatistics(
+                trades=trades_test, df=test, market_side=st.market_side, commission=st.commission
+            ).bt_stats()
             return trades_test, stats_test, opt_kwargs
 
     def ft_optimize(
@@ -202,12 +218,16 @@ class AssetTest:
             opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
             signal = pd.concat(ft_signal, axis=0).fillna(0).sort_index().rename(st.market_side) if ft_signal else pd.Series()
             trades = st._get_trades(signals=signal)
-            stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+            stats, evolution = TradeStatistics(
+                trades=trades, df=data, market_side=st.market_side, commission=st.commission
+            ).bt_stats()
         
         elif mode == 'sequential':
             stats_opt = pd.concat(ft_stats, axis=1).T if ft_stats else pd.DataFrame()
             opt_kwargs = pd.DataFrame(ft_kwargs) if ft_kwargs else pd.DataFrame()
             trades = pd.concat(ft_trades, axis=0, ignore_index=True) if ft_trades else pd.DataFrame()
-            stats, evolution = TradeStatistics(trades=trades, df=data, market_side=st.market_side, commission=st.commission).bt_stats()
+            stats, evolution = TradeStatistics(
+                trades=trades, df=data, market_side=st.market_side, commission=st.commission
+            ).bt_stats()
         
         return trades, stats, evolution, stats_opt, opt_kwargs
