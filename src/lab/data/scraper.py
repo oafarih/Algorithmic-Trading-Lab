@@ -247,7 +247,7 @@ class AssetsScraper:
             else:
                 start_date = pd.Timestamp.now().normalize() - pd.Timedelta(days=730)
 
-        end_date = pd.Timestamp.now().normalize() + pd.Timedelta(days=1)
+        end_date = pd.Timestamp.now().normalize()
         batch_delta = pd.Timedelta(days=2) if self.market == 'forex' else pd.Timedelta(days=4)
 
         new_data = []
