@@ -90,40 +90,24 @@ class OptimizationModels:
         sort_col = 'value' if 'value' in df.columns else 'value_0'
         return df.sort_values(sort_col, ascending=False).reset_index(drop=True)
 
-    def fn_objective(self, stats: pd.Series, objective: str = 'Returns_MaxDrawdown') -> float:
-        """Calculate the objective value based on the provided statistics and objective type"""
-
+    def fn_objective(self, stats: pd.Series, objective: str) -> float:
+        """Calculate the objective value based on the provided statistics and objective type.
+        Returns -np.inf when stats are empty or value is invalid so Optuna marks the trial as complete.
+        """
         if stats.empty:
-            return None
+            return float('-inf')
 
         if objective in stats.index:
-            return stats[objective]
+            val = stats[objective]
+            return val if isinstance(val, (int, float)) and np.isfinite(val) else float('-inf')
 
         obj_stats = stats.copy()
 
-        if objective == 'Returns_MaxDrawdown_Ratio':
+        if objective == 'Returns_MaxDrawdown':
 
             obj_stats['Max Drawdown'] = np.abs(obj_stats['Max Drawdown'])
-            obj_stats['Max Drawdown BnH'] = np.abs(obj_stats['Max Drawdown BnH'])
-
-            if obj_stats['Returns'] < 0:
-                obj_stats['Returns'] = 0
 
             if obj_stats['Max Drawdown'] < 0.01:
-                obj_stats['Max Drawdown'] = 0.01
-            if obj_stats['Max Drawdown BnH'] < 0.01:
-                obj_stats['Max Drawdown BnH'] = 0.01
-
-            ratio_drawdown = obj_stats['Max Drawdown'] / obj_stats['Max Drawdown BnH']
-            value = obj_stats['Returns'] / ratio_drawdown
-
-        elif objective == 'Returns_MaxDrawdown':
-
-            obj_stats['Max Drawdown'] = np.abs(obj_stats['Max Drawdown'])
-
-            if obj_stats['Returns'] < 0:
-                obj_stats['Returns'] = 0
-            elif obj_stats['Max Drawdown'] < 0.01:
                 obj_stats['Max Drawdown'] = 0.01
 
             value = obj_stats['Returns'] / obj_stats['Max Drawdown']
@@ -138,8 +122,19 @@ class OptimizationModels:
                 obj_stats['Max Drawdown'] = 0.01
 
             value = obj_stats['Avg Profit Factor'] * obj_stats['Number Of Trades'] / obj_stats['Max Drawdown']
+        
+        elif objective == 'Expectancy_AvgDrawdown':
 
-        return value if isinstance(value, (int, float)) else None
+            obj_stats['Avg Drawdown'] = np.abs(obj_stats['Avg Drawdown'])
+
+            if obj_stats['Avg Drawdown'] < 0.01:
+                obj_stats['Avg Drawdown'] = 0.01
+
+            value = (1 + obj_stats['Expectancy']) ** obj_stats['Number Of Trades'] / obj_stats['Avg Drawdown']
+
+        if isinstance(value, (int, float)) and np.isfinite(value):
+            return value
+        return float('-inf')
 
     def _create_objective(self, data: pd.DataFrame, objective: str):
         """
@@ -193,15 +188,15 @@ class OptimizationModels:
         return objective_func
 
     def opt_tpe(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        **sampler_kwargs: Any
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            n_trials: int = 100,
+            n_jobs: int = 1,
+            timeout: Optional[float] = None,
+            show_progress_bar: bool = True,
+            **sampler_kwargs: Any
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Tree-structured Parzen Estimator (TPE) optimization.
         
@@ -249,15 +244,15 @@ class OptimizationModels:
         return study.best_params, self._get_trials_df(study)
 
     def opt_cmaes(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        **sampler_kwargs: Any
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            n_trials: int = 100,
+            n_jobs: int = 1,
+            timeout: Optional[float] = None,
+            show_progress_bar: bool = True,
+            **sampler_kwargs: Any
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Covariance Matrix Adaptation Evolution Strategy (CMA-ES).
         
@@ -306,15 +301,15 @@ class OptimizationModels:
         return study.best_params, self._get_trials_df(study)
 
     def opt_qmc(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        **sampler_kwargs: Any
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            n_trials: int = 100,
+            n_jobs: int = 1,
+            timeout: Optional[float] = None,
+            show_progress_bar: bool = True,
+            **sampler_kwargs: Any
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Quasi-Monte Carlo (QMC) Sampler.
         
@@ -362,13 +357,13 @@ class OptimizationModels:
         return study.best_params, self._get_trials_df(study)
 
     def opt_grid(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        grid_values: Optional[Dict[str, List]] = None,
-        n_jobs: int = 1,
-        show_progress_bar: bool = True
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            grid_values: Optional[Dict[str, List]] = None,
+            n_jobs: int = 1,
+            show_progress_bar: bool = True
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Grid Search - exhaustively tests all combinations.
         
@@ -440,12 +435,12 @@ class OptimizationModels:
         return study.best_params, self._get_trials_df(study)
 
     def opt_bruteforce(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_jobs: int = 1,
-        show_progress_bar: bool = True
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            n_jobs: int = 1,
+            show_progress_bar: bool = True
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Brute Force Search - tests ALL possible combinations (for discrete parameters).
         
@@ -510,15 +505,15 @@ class OptimizationModels:
         return study.best_params, self._get_trials_df(study)
 
     def opt_random(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        seed: Optional[int] = None
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            n_trials: int = 100,
+            n_jobs: int = 1,
+            timeout: Optional[float] = None,
+            show_progress_bar: bool = True,
+            seed: Optional[int] = None
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         Random Search.
         
@@ -566,16 +561,16 @@ class OptimizationModels:
         return study.best_params, self._get_trials_df(study)
 
     def opt_tpe_with_pruning(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_trials: int = 100,
-        n_jobs: int = 1,
-        timeout: Optional[float] = None,
-        show_progress_bar: bool = True,
-        pruner: str = 'median',
-        **pruner_kwargs: Any
-    ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            self,
+            data: pd.DataFrame,
+            objective: str,
+            n_trials: int = 100,
+            n_jobs: int = 1,
+            timeout: Optional[float] = None,
+            show_progress_bar: bool = True,
+            pruner: str = 'median',
+            **pruner_kwargs: Any
+        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
         """
         TPE optimization with early stopping (pruning).
         
@@ -637,7 +632,15 @@ class OptimizationModels:
             timeout=timeout,
             show_progress_bar=show_progress_bar
         )
-        
+
+        completed = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
+        if not completed:
+            raise ValueError(
+                'No trials are completed yet. All trials were pruned or failed. '
+                'Check that the training data is not empty and the strategy produces at least one trade '
+                'for some parameter combination.'
+            )
+
         return study.best_params, self._get_trials_df(study)
     
     def _strategy_run(self, data: pd.DataFrame, **kwargs: Any) -> pd.Series:
@@ -670,58 +673,3 @@ class OptimizationModels:
         ).bt_stats()
         
         return stats
-
-    def compare_optimizers(
-        self,
-        data: pd.DataFrame,
-        objective: str = 'Returns_MaxDrawdown',
-        n_trials: int = 100,
-        n_jobs: int = 1
-    ) -> pd.DataFrame:
-        """
-        Compare performance of different optimizers.
-
-        Parameters
-        ----------
-        data : pd.DataFrame
-            OHLCV data for backtesting.
-        objective : str
-            Objective metric to maximize.
-        n_trials : int
-            Number of trials per optimizer.
-        n_jobs : int
-            Number of parallel jobs.
-
-        Returns
-        -------
-        pd.DataFrame
-            Comparison results with best values and parameters for each optimizer.
-        """
-        results = []
-        
-        optimizers = [
-            ('TPE', self.opt_tpe),
-            ('CMA-ES', self.opt_cmaes),
-            ('QMC', self.opt_qmc),
-            ('Random', self.opt_random)
-        ]
-        
-        for name, opt_func in optimizers:
-            best_params, _ = opt_func(
-                data=data,
-                objective=objective,
-                n_trials=n_trials,
-                n_jobs=n_jobs,
-                show_progress_bar=False
-            )
-            
-            stats = self._strategy_run(data, **best_params)
-            best_value = self.fn_objective(stats, objective)
-            
-            results.append({
-                'Optimizer': name,
-                'Best Value': best_value,
-                'Best Params': best_params
-            })
-        
-        return pd.DataFrame(results)
