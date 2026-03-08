@@ -102,6 +102,7 @@ class OptimizationModels:
             return val if isinstance(val, (int, float)) and np.isfinite(val) else float('-inf')
 
         obj_stats = stats.copy()
+        value = None
 
         if objective == 'Returns_MaxDrawdown':
 
@@ -110,7 +111,7 @@ class OptimizationModels:
             if obj_stats['Max Drawdown'] < 0.01:
                 obj_stats['Max Drawdown'] = 0.01
 
-            value = obj_stats['Returns'] / obj_stats['Max Drawdown']
+            value = obj_stats['Returns'] / (1 + obj_stats['Max Drawdown'])
 
         elif objective == 'ProfitFactor_MaxDrawdown':
 
@@ -121,16 +122,80 @@ class OptimizationModels:
             elif obj_stats['Max Drawdown'] < 0.01:
                 obj_stats['Max Drawdown'] = 0.01
 
-            value = obj_stats['Avg Profit Factor'] * obj_stats['Number Of Trades'] / obj_stats['Max Drawdown']
+            value = (
+                obj_stats['Avg Profit Factor']
+                * np.sqrt(obj_stats['Number Of Trades'])
+                / (1 + obj_stats['Max Drawdown'])
+            )
         
-        elif objective == 'Expectancy_AvgDrawdown':
+        elif objective == 'Expectancy_AvgDrawdown_nTrades':
 
             obj_stats['Avg Drawdown'] = np.abs(obj_stats['Avg Drawdown'])
 
             if obj_stats['Avg Drawdown'] < 0.01:
                 obj_stats['Avg Drawdown'] = 0.01
 
-            value = (1 + obj_stats['Expectancy']) ** obj_stats['Number Of Trades'] / obj_stats['Avg Drawdown']
+            value = (
+                (1 + obj_stats['Expectancy'])
+                * np.sqrt(obj_stats['Number Of Trades'])
+                / (1 + obj_stats['Avg Drawdown'])
+            )
+        
+        elif objective == 'Expectancy_MaxDrawdown_nTrades':
+
+            obj_stats['Max Drawdown'] = np.abs(obj_stats['Max Drawdown'])
+            
+            if obj_stats['Max Drawdown'] < 0.01:
+                obj_stats['Max Drawdown'] = 0.01
+            
+            value = (
+                (1 + obj_stats['Expectancy'])
+                * np.sqrt(obj_stats['Number Of Trades'])
+                / (1 + obj_stats['Max Drawdown'])
+            )
+
+        elif objective == 'Sharpe_AvgDrawdown_nTrades':
+
+            obj_stats['Avg Drawdown'] = np.abs(obj_stats['Max Drawdown'])
+
+            if obj_stats['Avg Drawdown'] < 0.01:
+                obj_stats['Avg Drawdown'] = 0.01
+
+            value = (
+                obj_stats['Sharpe Ratio']
+                * np.sqrt(obj_stats['Number Of Trades'])
+                / (1 + obj_stats['Avg Drawdown'])
+            )
+
+        elif objective == 'Calmar_AvgDrawdown_nTrades':
+            
+            obj_stats['Avg Drawdown'] = np.abs(obj_stats['Max Drawdown'])
+
+            if obj_stats['Avg Drawdown'] < 0.01:
+                obj_stats['Avg Drawdown'] = 0.01
+
+            value = (
+                obj_stats['Calmar Ratio']
+                * np.sqrt(obj_stats['Number Of Trades'])
+                / (1 + obj_stats['Avg Drawdown'])
+            )
+
+        elif objective == 'Sortino_AvgDrawdown_nTrades':
+
+            obj_stats['Avg Drawdown'] = np.abs(obj_stats['Max Drawdown'])
+
+            if obj_stats['Avg Drawdown'] < 0.01:
+                obj_stats['Avg Drawdown'] = 0.01
+
+            value = (
+                obj_stats['Sortino Ratio']
+                * np.sqrt(obj_stats['Number Of Trades'])
+                / (1 + obj_stats['Avg Drawdown'])
+            )
+        
+        elif objective == 'Returns_Volatility':
+
+            value = obj_stats['Annualized Returns'] / obj_stats['Annualized Volatility']
 
         if isinstance(value, (int, float)) and np.isfinite(value):
             return value
