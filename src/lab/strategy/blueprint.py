@@ -1,9 +1,10 @@
-from typing import Any, Callable, Tuple, Union
+from abc import ABC, abstractmethod
+from typing import Callable, Tuple, Union
 
 import pandas as pd
 import numpy as np
 
-class StrategyBase:
+class StrategyBase(ABC):
     """Iterative, bar-by-bar strategy blueprint with optional SL/TP and leverage."""
 
     def __init__(
@@ -23,8 +24,32 @@ class StrategyBase:
         self.position_size = position_size
         self.commission = commission
         self.leverage = leverage
-        self.sl_multiplier = 0.0
-        self.tp_multiplier = 0.0
+    
+    @abstractmethod
+    def on_start(self) -> None:
+        """
+        Compute indicators, set sl/tp functions, etc.
+        If sl_fn or tp_fn are not None, each must be a function that takes in
+        (entry_price) and returns the respective stop-loss or take-profit price.
+        """
+        self.sl_fn: Union[Callable, None] = None
+        self.tp_fn: Union[Callable, None] = None
+
+    @abstractmethod
+    def on_tick(self) -> None:
+        """Per-bar signal logic. Must assign entry_signal & exit_signal attributes."""
+        self.entry_signal: bool = True
+        self.exit_signal: bool = True
+    
+    def on_entry(self) -> None:
+        """Pre-entry hook. Base '_on_entry' runs automatically after this."""
+
+    def on_exit(self) -> None:
+        """Pre-exit hook. Must assign exit_all attribute. Base '_on_exit' runs automatically after this."""
+        self.exit_all: bool = False
+
+    def on_end(self) -> None:
+        """Pre-end hook. Base '_on_end' (force-close + equity DF) runs after."""
 
     def _on_start(self) -> None:
         """Set up initial conditions and variables for the strategy."""
@@ -45,15 +70,15 @@ class StrategyBase:
         self._low = self.data['Low']
         self._volume = self.data['Volume']
 
-    def _on_tick(self, entry_cond: bool = True, exit_cond: bool = True) -> None:
+    def _on_tick(self) -> None:
         """Execute the strategy logic on each tick."""
 
         self.n_entry, self.n_exit = len(self.entry_positions), len(self.exit_positions)
         self.n_positions = self.n_entry - self.n_exit
 
-        self.entry_condition = (self.n_entry < self.n_exit + self.max_positions) & entry_cond
-        self.exit_condition = (self.n_entry > self.n_exit) & exit_cond
-        self.order_condition = ((self.sl_multiplier > 0.0) | (self.tp_multiplier > 0.0)) & (self.n_entry > self.n_exit)
+        self.entry_condition = (self.n_entry < self.n_exit + self.max_positions) & self.entry_signal
+        self.exit_condition = (self.n_entry > self.n_exit) & self.exit_signal
+        self.order_condition = ((self.sl_fn) | (self.tp_fn)) & (self.n_entry > self.n_exit)
         self.leverage_condition = (self.leverage > 1.0) & (self.n_entry > self.n_exit)
         self.idx_open_positions = [idx_entry for idx_entry in self.entry_positions if idx_entry not in self.exit_positions]
 
@@ -65,15 +90,15 @@ class StrategyBase:
         entry_size = entry_equity / entry_price # Asset amount
         self.entry_positions[self.idx] = (entry_price, entry_equity, entry_size)
 
-    def _on_exit(self, exit_all: bool = False) -> None:
+    def _on_exit(self) -> None:
         """Handle exit logic for the strategy."""
 
         exit_price = self._close.iloc[self.idx]
 
-        idxs_entry = [self.idx_open_positions.pop(0)] if not exit_all else self.idx_open_positions
+        idxs_entry = [self.idx_open_positions.pop(0)] if not self.exit_all else self.idx_open_positions
         for idx_entry in idxs_entry:
             _, entry_equity, entry_size = self.entry_positions[idx_entry]
-            exit_equity = entry_size * exit_price  # Dollar amount
+            exit_equity = entry_size * exit_price # Dollar amount
 
             if self.market_side == 'long':
                 profit_commission = (entry_equity * self.commission + exit_equity * self.commission)
@@ -111,13 +136,10 @@ class StrategyBase:
         self.equity_evolution = pd.DataFrame(self.equity_evolution.values(), columns=['Equity']).reset_index().rename(columns={'index': 'Time'})
         self.equity_evolution['Time'] = self.equity_evolution['Time'].map(self.idx_dt)
 
-    def _check_orders(self, sl_fn: Union[Callable, None] = None, tp_fn: Union[Callable, None] = None) -> None:
+    def _check_orders(self) -> None:
         """Check and execute orders based on entry and exit conditions."""
 
-        if (sl_fn is None) and (tp_fn is None):
-            #atr_value = self.atr.iloc[self.idx]
-            #sl_fn = lambda price, multiplier: price - (atr_value * multiplier) if self.market_side == 'long' else price + (atr_value * multiplier)
-            #tp_fn = lambda price, multiplier: price + (atr_value * multiplier) if self.market_side == 'long' else price - (atr_value * multiplier)
+        if (self.sl_fn is None) and (self.tp_fn is None):
             return
 
         high = self._high.iloc[self.idx]
@@ -128,8 +150,8 @@ class StrategyBase:
             entry_price, entry_equity, entry_size = self.entry_positions[idx_entry]
 
             if self.market_side == 'long':
-                stop_loss = -np.inf if (sl_fn is None) or (self.sl_multiplier == 0) else sl_fn(entry_price, self.sl_multiplier)
-                take_profit = np.inf if (tp_fn is None) or (self.tp_multiplier == 0) else tp_fn(entry_price, self.tp_multiplier)
+                stop_loss = self.sl_fn(entry_price)
+                take_profit = self.tp_fn(entry_price)
 
                 if high >= take_profit:
                     exit_equity = entry_size * take_profit
@@ -148,8 +170,8 @@ class StrategyBase:
                     self.exit_positions[idx_entry] = (self.idx, stop_loss)
 
             elif self.market_side == 'short':
-                stop_loss = np.inf if (sl_fn is None) or (self.sl_multiplier == 0) else sl_fn(entry_price, self.sl_multiplier)
-                take_profit = -np.inf if (tp_fn is None) or (self.tp_multiplier == 0) else tp_fn(entry_price, self.tp_multiplier)
+                stop_loss = self.sl_fn(entry_price)
+                take_profit = self.tp_fn(entry_price)
 
                 if low <= take_profit:
                     exit_equity = entry_size * take_profit
@@ -192,20 +214,24 @@ class StrategyBase:
     def _get_signals(self) -> tuple:
         """Generate long trading signals based on a series of actions."""
 
+        self._on_start()
         self.on_start()
 
         while self.idx < self.idx_end:
 
             self.on_tick()
+            self._on_tick()
 
             if self.entry_condition:
                 self.on_entry()
+                self._on_entry()
 
             if self.exit_condition:
                 self.on_exit()
+                self._on_exit()
 
             if self.order_condition:
-                self.check_orders()
+                self._check_orders()
 
             if self.leverage_condition:
                 self._check_leverage()
@@ -251,9 +277,7 @@ class StrategyBase:
         """Run the strategy and return entry and exit positions along with equity evolution."""
 
         self._get_signals()
-        #positions = self._get_positions(self.entry_positions, self.exit_positions)
         trades = self._get_trades(self.equity_evolution)
-
         return trades, self.equity_evolution
 
 class StrategyVectBase:
@@ -282,6 +306,15 @@ class StrategyVectBase:
         self.commission = commission
 
         self._index = data.index
+    
+    @abstractmethod
+    def on_start(self) -> None:
+        """Compute long_entry, long_exit, short_entry, short_exit."""
+        _false = pd.Series(False, index=self._index)
+        self.long_entry  = _false
+        self.long_exit   = _false
+        self.short_entry = _false
+        self.short_exit  = _false
 
     def _get_signals(
             self,
@@ -333,12 +366,15 @@ class StrategyVectBase:
 
             df_trades = pd.concat([self.data, signals], axis=1).loc[sig.index]
 
-            trades = self._trades(
+            trades = self._build_trades(
                 df=self.data,
                 df_trades=df_trades,
                 market_side=self.market_side,
                 commission=self.commission
             )
+
+            if trades.empty:
+                return pd.DataFrame(columns=['EntryTime', 'EntryPrice', 'ExitTime', 'ExitPrice', 'ReturnPct', 'EquityCurve'])
 
             trades['EquityCurve'] = (trades['ReturnPct'] + 1).cumprod() - 1
             
@@ -361,7 +397,7 @@ class StrategyVectBase:
 
                 df_trades = pd.concat([self.data, signal], axis=1).loc[sig.index]
 
-                mkt_trades = self._trades(
+                mkt_trades = self._build_trades(
                     df=self.data,
                     df_trades=df_trades,
                     market_side=market_side,
@@ -373,14 +409,14 @@ class StrategyVectBase:
 
             trades = pd.concat(trades, axis=0, ignore_index=True)
             if trades.empty:
-                return pd.DataFrame()
+                return pd.DataFrame(columns=['EntryTime', 'EntryPrice', 'ExitTime', 'ExitPrice', 'ReturnPct', 'EquityCurve'])
             
             trades = trades.groupby('ExitTime', as_index=False).agg({'EntryTime': 'first', 'ReturnPct': 'sum'})
             trades['EquityCurve'] = (trades['ReturnPct'] + 1).cumprod() - 1
 
             return trades
 
-    def _trades(
+    def _build_trades(
             self,
             df: pd.DataFrame,
             df_trades: pd.DataFrame,
