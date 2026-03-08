@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from joblib import Parallel, delayed
 
 from lab.strategy.blueprint import StrategyVectBase
@@ -6,7 +7,7 @@ from lab.data.loader import AssetsLoader
 from lab.engine.asset import AssetTest
 from lab.strategy.strategies import STRATEGY_REGISTRY
 
-RESULTS_DIR = 'C:/Users/PC/Desktop/Trading/Algorithmic_Trading_Lab/results'
+RESULTS_DIR = Path(__file__).resolve().parents[1] / 'results'
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
 def run_strategy(
@@ -75,7 +76,7 @@ def run_strategy(
             best_space[p]['high'] = col_max
         return best_space
 
-    new_strategy_kwargs = update_strategy_kwargs(trials=trials, st_kwargs=strategy_kwargs, q=0.8)
+    new_strategy_kwargs = update_strategy_kwargs(trials=trials, st_kwargs=strategy_kwargs, q=0.9)
 
     trades, stats, evolution, ft_stats, opt_kwargs = test.ft_optimize(
         data=data,
@@ -105,7 +106,7 @@ def main(name: str, asset: str, market: str, timeframe: str, freq: int) -> None:
         'market': market,
         'timeframe': timeframe,
         'freq': freq,
-        'objective': 'Expectancy_AvgDrawdown',
+        'objective': 'Sharpe_AvgDrawdown_nTrades',
         'optimizer': 'tpe_pruning',
         'ft_mode': 'continuous',
         'strategy_kwargs': st_kwargs['strategy_kwargs'],
@@ -134,7 +135,7 @@ if __name__ == '__main__':
         ('FIL', 'crypto'), ('RENDER', 'crypto'), ('OP', 'crypto'), ('SUI', 'crypto')
     ]
     timeframe_freq = [
-        ('hour', 1), ('hour', 4), ('day', 1)
+        ('hour', 1), ('hour', 4)
     ]
     jobs = [
         (strategy, asset, market, timeframe, freq)
