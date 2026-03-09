@@ -16,6 +16,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
   - [MovingAverage](#moving_averagepy--movingaverage)
   - [TechnicalAnalysis](#technical_analysispy--technicalanalysis)
   - [SwingPoints](#swing_pointspy--swingpoints)
+  - [TrendLine](#trend_linespy--trendline)
   - [CandlePatterns](#candlestick_patternspy--candlepatterns)
 - [Strategy](#strategy-srclabstrategy)
   - [StrategyBase and StrategyVectBase](#blueprintpy--strategybase-strategyvectbase)
@@ -36,7 +37,7 @@ A comprehensive back-testing and forward-testing framework for algorithmic tradi
 |---------|----------|-------------|---------|
 | **Database** | `database/` | -- | Market data storage (`crypto/`, `stocks/`, `forex/`) as per-asset parquet files |
 | **Data** | `src/lab/data/` | `AssetsLoader`, `AssetsScraper`, `WalkForwardSplit`, `PurgeSplit` | Load, resample, scrape and split market data |
-| **Technical** | `src/lab/technical/` | `TechnicalAnalysis`, `MovingAverage`, `SwingPoints`, `CandlePatterns` | Indicators, moving averages, swing detection, candlestick patterns |
+| **Technical** | `src/lab/technical/` | `TechnicalAnalysis`, `MovingAverage`, `SwingPoints`, `TrendLine`, `CandlePatterns` | Indicators, moving averages, swing detection, trend lines, candlestick patterns |
 | **Strategy** | `src/lab/strategy/` | `StrategyBase`, `StrategyVectBase`, built-in strategies | Base classes and ready-to-use signal generation |
 | **Engine** | `src/lab/engine/` | `AssetTest`, `PortfolioTest`, `OptimizationModels`, `TradeStatistics`, `TradeSimulations` | Back-testing, forward-testing, optimization, KPIs and resampling simulations |
 
@@ -71,6 +72,7 @@ Algorithmic_Trading_Lab/
 │           ├── technical_analysis.py # TechnicalAnalysis
 │           ├── moving_average.py     # MovingAverage
 │           ├── swing_points.py       # SwingPoints
+│           ├── trend_lines.py        # TrendLine
 │           └── candlestick_patterns.py # CandlePatterns
 ├── setup.py
 ├── pyproject.toml
@@ -87,7 +89,7 @@ Algorithmic_Trading_Lab/
 At a high level, the lab follows a **data → features → strategy → engine → statistics** pipeline:
 
 1. **Data layer** -- `AssetsScraper` pulls raw minute bars from Binance/Polygon into `database/` as parquet files, and `AssetsLoader` loads them back as OHLCV DataFrames and optionally resamples them into time/volume/dollar bars.
-2. **Feature layer** -- `MovingAverage` and `TechnicalAnalysis` compute a large library of indicators, while `SwingPoints` and `CandlePatterns` derive higher-level swing labels and candlestick structures.
+2. **Feature layer** -- `MovingAverage` and `TechnicalAnalysis` compute a large library of indicators, while `SwingPoints`, `TrendLine` and `CandlePatterns` derive swing labels, support/resistance trend lines, and candlestick structures.
 3. **Strategy layer** -- Strategies inherit from `StrategyBase` (iterative) or `StrategyVectBase` (vectorized) and transform OHLCV + features into entry/exit signals or trades. The library includes built-in strategies in `strategies.py`, all built on the blueprint classes.
 4. **Engine layer** -- `AssetTest` and `PortfolioTest` coordinate back-tests, forward-tests and walk-forward optimizations using `WalkForwardSplit` (and optionally `PurgeSplit`), `OptimizationModels` for hyperparameter search, and `TradeStatistics` for KPIs and equity curves.
 
@@ -97,7 +99,7 @@ flowchart LR
   loader[AssetsLoader]
   scraper[AssetsScraper]
   splitter[WalkForwardSplit & PurgeSplit]
-  tech[TechnicalAnalysis & MovingAverage & CandlePatterns & SwingPoints]
+  tech[TechnicalAnalysis & MovingAverage & SwingPoints & TrendLine & CandlePatterns]
   stratBase[StrategyBase & StrategyVectBase]
   strat[CustomStrategy]
   test[AssetTest & PortfolioTest]
@@ -226,6 +228,17 @@ The high-level `store()` method chooses the appropriate provider based on `marke
 | `swing_prominence(period)` | Peak/valley detection via `scipy.signal.find_peaks` with ATR-scaled prominence. Returns `+1` (top), `-1` (bottom), `0` (neutral). |
 | `swing_retracement(period, pct, lookahead_bias)` | Labels points where price has retraced by a percentage from rolling min/max. Supports lookahead and non-lookahead modes. |
 | `swing_window(n_past, n_future, lookahead_bias)` | Purely sign-based rolling window detection over past and future price differences. |
+| `swing_directional(pct, lookahead_bias)` | Labels swing points using Directional Change (DC): a percentage threshold defines tops and bottoms. With lookahead, labels on the extreme bar; without, on the bar when the change is confirmed. Returns `+1` (top), `-1` (bottom), `0` (none). |
+| `swing_pips(n_pips, dist_measure)` | Detects perceptually important points (PIPs) via iterative selection. `dist_measure`: 1 = Euclidean, 2 = Perpendicular, 3 = Vertical distance. Returns a Series of 0s and 1s where 1 marks an important point. |
+
+### `trend_lines.py` -- `TrendLine`
+
+`TrendLine` fits **rolling support and resistance trend lines** over OHLC data using pivot-based slope optimization. It takes a DataFrame with at least `Close` (and `High`/`Low` when `fit_type='high_low'`), a `lookback` window size, and `fit_type` (`'close'` or `'high_low'`). Support/resistance lines are constrained so support lies on or below the data and resistance on or above; slopes are optimized to minimize sum of squared errors while respecting those constraints.
+
+| Method / Parameter | Description |
+|--------------------|-------------|
+| `__init__(data, lookback, fit_type='close')` | `data`: OHLC DataFrame. `lookback`: rolling window length. `fit_type`: `'close'` fits on close only; `'high_low'` uses Low for support and High for resistance. |
+| `fit()` | Computes rolling support and resistance for each bar. Returns `(df_slope, df_fit)`: `df_slope` has columns `support_slope`, `resist_slope`; `df_fit` has `support_line`, `resist_line` (line value at the current bar of each window), index-aligned to the input. |
 
 ### `candlestick_patterns.py` -- `CandlePatterns`
 
