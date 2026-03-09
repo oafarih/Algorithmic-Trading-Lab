@@ -69,16 +69,15 @@ Algorithmic_Trading_Lab/
 │       │   ├── blueprint.py          # StrategyBase, StrategyVectBase
 │       │   └── strategies.py         # Built-in strategies
 │       └── technical/
-│           ├── technical_analysis.py # TechnicalAnalysis
-│           ├── moving_average.py     # MovingAverage
-│           ├── swing_points.py       # SwingPoints
-│           ├── trend_lines.py        # TrendLine
-│           └── candlestick_patterns.py # CandlePatterns
+│           ├── technical_analysis.py    # TechnicalAnalysis
+│           ├── moving_average.py        # MovingAverage
+│           ├── swing_points.py          # SwingPoints
+│           ├── trend_lines.py           # TrendLine
+│           └── candlestick_patterns.py  # CandlePatterns
 ├── setup.py
 ├── pyproject.toml
 ├── requirements.txt
 ├── README.md
-├── AGENTS.md
 └── .env
 ```
 
