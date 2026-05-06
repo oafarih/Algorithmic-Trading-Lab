@@ -2,7 +2,6 @@ import os
 import time
 import asyncio
 from pathlib import Path
-from typing import List
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -41,13 +40,13 @@ class AssetsScraper:
         self.client_binance = Client()
         self.client_polygon = RESTClient(api_key=os.getenv('api_key_polygon'))
 
-    def get_market_assets(self) -> List[str]:
+    def get_market_assets(self) -> list[str]:
         """
         Return the list of assets for the specified market.
 
         Returns
         -------
-        List[str]
+        list[str]
             Asset symbols (e.g. ticker names) for the market.
         """
         return [
@@ -134,7 +133,7 @@ class AssetsScraper:
         else:
             print(f"[Binance] No new data to store for {asset}.")
 
-    def store_all_binance_data(self, assets: List[str]) -> None:
+    def store_all_binance_data(self, assets: list[str]) -> None:
         """Store data for all Binance assets"""
 
         for asset in assets:
@@ -191,7 +190,7 @@ class AssetsScraper:
         else:
             print(f"[Binance] No new data to store for {asset}.")
 
-    async def store_all_binance_data_async(self, assets: List[str]) -> None:
+    async def store_all_binance_data_async(self, assets: list[str]) -> None:
         """Asynchronously store data for all Binance assets"""
 
         tasks = [self.store_data_binance_async(asset) for asset in assets]
@@ -271,7 +270,7 @@ class AssetsScraper:
         else:
             print(f"[Polygon] No new data to store for {asset}.")
 
-    def store_all_polygon_data(self, assets: List[str]) -> None:
+    def store_all_polygon_data(self, assets: list[str]) -> None:
         """Store data for all Polygon assets"""
 
         for asset in assets:

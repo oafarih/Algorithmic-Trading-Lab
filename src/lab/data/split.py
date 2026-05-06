@@ -1,7 +1,7 @@
-from typing import Tuple, Union, Iterator
-
 import pandas as pd
 import numpy as np
+
+from typing import Iterator, Tuple, Union
 
 def WalkForwardSplit(
         df: pd.DataFrame,
@@ -10,9 +10,11 @@ def WalkForwardSplit(
         n_test: int = 1,
         anchored: bool = False,
         validation: bool = False
-    ) -> Union[
-        Iterator[Tuple[pd.DatetimeIndex, pd.DatetimeIndex, pd.DatetimeIndex]],
-        Iterator[Tuple[pd.DatetimeIndex, pd.DatetimeIndex]]
+    ) -> Iterator[
+        Union[
+            Tuple[pd.DatetimeIndex, pd.DatetimeIndex, pd.DatetimeIndex],
+            Tuple[pd.DatetimeIndex, pd.DatetimeIndex]
+        ]
     ]:
     """
     Splits a time series DataFrame into training and testing sets using a walk-forward approach.
@@ -137,9 +139,11 @@ def PurgeSplit(
         n_splits: int = 5,
         embargo: bool = False,
         validation: bool = False
-    ) -> Union[
-        Iterator[Tuple[np.ndarray, np.ndarray, np.ndarray]],
-        Iterator[Tuple[np.ndarray, np.ndarray]]
+    ) -> Iterator[
+        Union[
+            Tuple[np.ndarray, np.ndarray, np.ndarray],
+            Tuple[np.ndarray, np.ndarray]
+        ]
     ]:
     """
     Purge time series data for walk-forward validation.

@@ -1,6 +1,5 @@
 import pandas as pd
 import numpy as np
-from typing import Tuple
 
 class TrendLine:
     """Rolling support and resistance trend lines fitted over OHLC data using pivot-based slope optimization."""
@@ -65,7 +64,7 @@ class TrendLine:
         err = (diffs ** 2.0).sum()
         return err
 
-    def _optimize_slope(self, support: bool, pivot: int, slope: float, price: np.ndarray) -> Tuple[float, float]:
+    def _optimize_slope(self, support: bool, pivot: int, slope: float, price: np.ndarray) -> tuple[float, float]:
         """
         Find slope that minimizes SSE while keeping the line valid (no cross). Line passes through (pivot, price[pivot]).
 
@@ -122,7 +121,7 @@ class TrendLine:
                 get_derivative = True
         return (best_slope, -best_slope * pivot + price[pivot])
 
-    def _fit_trendlines_close(self, range_start: int, range_end: int) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    def _fit_trendlines_close(self, range_start: int, range_end: int) -> tuple[tuple[float, float], tuple[float, float]]:
         """
         Fit support and resistance trend lines using 'Close' prices over the specified window.
 
@@ -149,7 +148,7 @@ class TrendLine:
         resist_coefs = self._optimize_slope(False, upper_pivot, coefs[0], _close_rng)
         return (support_coefs, resist_coefs)
 
-    def _fit_trendlines_high_low(self, range_start: int, range_end: int) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    def _fit_trendlines_high_low(self, range_start: int, range_end: int) -> tuple[tuple[float, float], tuple[float, float]]:
         """
         Fit support and resistance trend lines using 'Low' for support and 'High' for resistance,
         with pivots determined from a regression over the 'Close' prices within the given window.
@@ -179,7 +178,7 @@ class TrendLine:
         resist_coefs = self._optimize_slope(False, upper_pivot, coefs[0], _high_rng)
         return (support_coefs, resist_coefs)
     
-    def fit(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    def fit(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """
         Compute rolling support and resistance trend line values for each bar.
 

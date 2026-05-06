@@ -1,5 +1,3 @@
-from typing import Optional
-
 import pandas as pd
 import numpy as np
 from scipy.stats import t as t_dist
@@ -48,7 +46,7 @@ class TradeSimulations:
         df_shuffles.columns = [f'perm_{i}' for i in range(n)]
         return df_shuffles
 
-    def bootstrap_returns(self, n_simulations: int, sample_size: Optional[int] = None) -> pd.DataFrame:
+    def bootstrap_returns(self, n_simulations: int, sample_size: int | None = None) -> pd.DataFrame:
         """
         Bootstrap resampling of trade returns (sampling with replacement).
 
@@ -82,7 +80,7 @@ class TradeSimulations:
         df_boot.columns = [f'boot_{i}' for i in range(n_simulations)]
         return df_boot
 
-    def monte_carlo_returns(self, n_simulations: int, sample_size: Optional[int] = None, dist: str = 'normal') -> pd.DataFrame:
+    def monte_carlo_returns(self, n_simulations: int, sample_size: int | None = None, dist: str = 'normal') -> pd.DataFrame:
         """
         Monte Carlo simulation of trade returns from a fitted parametric distribution.
 

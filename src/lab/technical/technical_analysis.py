@@ -1,5 +1,3 @@
-from typing import Union
-
 import pandas as pd
 import numpy as np
 
@@ -564,7 +562,7 @@ class TechnicalAnalysis:
         series.name = f'CFO_{period}'
         return series
 
-    def BIAS(self, period: int = 10, ma_type: str = 'SMA') -> Union[pd.Series, pd.DataFrame]:
+    def BIAS(self, period: int = 10, ma_type: str = 'SMA') -> pd.Series | pd.DataFrame:
         '''
         Bias
 
@@ -577,7 +575,7 @@ class TechnicalAnalysis:
 
         Returns
         -------
-        Union[pd.Series, pd.DataFrame]
+        pd.Series | pd.DataFrame
             The bias indicator (Series for single ma_type, DataFrame for ma_type='ALL').
         '''
         if ma_type == 'ALL':

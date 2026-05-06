@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-from typing import Union
 
 import pandas as pd
 import numpy as np
@@ -8,7 +7,7 @@ import numpy as np
 class AssetsLoader:
     """Class to load asset data from the specified market directory"""
 
-    def __init__(self, asset: str, market: str, df: Union[pd.DataFrame, None] = None, fill_bars: bool = False):
+    def __init__(self, asset: str, market: str, df: pd.DataFrame | None = None, fill_bars: bool = False):
         """Initialize the loader with asset name and market type"""
 
         self.asset = asset

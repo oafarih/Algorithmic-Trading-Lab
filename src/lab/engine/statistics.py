@@ -1,5 +1,3 @@
-from typing import Dict, Optional, Tuple, Union
-
 import pandas as pd
 import numpy as np
 
@@ -9,10 +7,10 @@ class TradeStatistics:
     def __init__(
             self,
             trades: pd.DataFrame,
-            df: Union[pd.DataFrame, Dict[str, pd.DataFrame]],
+            df: pd.DataFrame | dict[str, pd.DataFrame],
             market_side: str,
             commission: float = 0.0,
-            weights: Union[pd.Series, None] = None,
+            weights: pd.Series | None = None,
             risk_free_rate: float = 0.0
         ) -> None:
         """
@@ -22,14 +20,14 @@ class TradeStatistics:
         ----------
         trades : pd.DataFrame
             Trades DataFrame with EntryTime, ExitTime, EntryPrice, ExitPrice, ReturnPct.
-        df : Union[pd.DataFrame, Dict[str, pd.DataFrame]]
+        df : pd.DataFrame | dict[str, pd.DataFrame]
             OHLCV data (single DataFrame or dict of DataFrames for portfolio).
             If the DataFrame(s) have attrs 'timeframe' and 'freq', annualized metrics use them.
         market_side : str
             'long', 'short', or 'both'.
         commission : float, optional
             Commission per trade (default 0.0).
-        weights : Union[pd.Series, None], optional
+        weights : pd.Series | None, optional
             Asset weights for portfolio (default None).
         risk_free_rate : float, optional
             Annual risk-free rate for Sharpe/Sortino (default 0.0).
@@ -42,13 +40,13 @@ class TradeStatistics:
         self.risk_free_rate = risk_free_rate
         self._periods_per_year = self._get_periods_per_year_from_df()
 
-    def bt_stats(self) -> Tuple[pd.Series, pd.DataFrame]:
+    def bt_stats(self) -> tuple[pd.Series, pd.DataFrame]:
         """
         Compute strategy and buy-and-hold statistics and evolution series.
 
         Returns
         -------
-        Tuple[pd.Series, pd.DataFrame]
+        tuple[pd.Series, pd.DataFrame]
             stats: Series of metric names to values; evolution: DataFrame with EquityCurve and Drawdown.
         """
         if self.trades.empty:
@@ -62,7 +60,7 @@ class TradeStatistics:
 
         return stats, evolution
 
-    def _strategy_performance(self) -> Tuple[pd.Series, pd.DataFrame]:
+    def _strategy_performance(self) -> tuple[pd.Series, pd.DataFrame]:
         """Compute strategy performance metrics and evolution curves."""
         pct_returns = self.trades['ReturnPct']
 
@@ -87,7 +85,7 @@ class TradeStatistics:
 
         return stats, evolution
     
-    def _buy_hold_performance(self) -> Tuple[pd.Series, pd.DataFrame]:
+    def _buy_hold_performance(self) -> tuple[pd.Series, pd.DataFrame]:
         """Compute buy-and-hold performance metrics and evolution curve."""
         if isinstance(self.df, pd.DataFrame):
             pct_returns = self.df['Close'].pct_change().dropna()
@@ -120,27 +118,21 @@ class TradeStatistics:
     def _get_strategy_returns(self) -> pd.Series:
         """Return bar-level strategy returns with commissions applied."""
         df = self.df.copy()
-
         entry_positions = df.index.searchsorted(self.trades['EntryTime']) + 1
         exit_positions  = df.index.searchsorted(self.trades['ExitTime']) + 1
-
         exit_positions = np.minimum(exit_positions, len(df))
         entry_positions = np.minimum(entry_positions, len(df) - 1)
-
         in_market = np.zeros(len(df), dtype=bool)
-        
         for entry_pos, exit_pos in zip(entry_positions, exit_positions):
             if entry_pos < exit_pos:
                 in_market[entry_pos:exit_pos] = True
-
         df['AssetReturns'] = df['Close'].pct_change().fillna(0)
         sign = 1 if self.market_side == 'long' else -1
         df['ReturnPct'] = np.where(in_market, sign * df['AssetReturns'], 0.0)
-
         df.iloc[entry_positions, df.columns.get_loc('ReturnPct')] -= self.commission
         df.iloc[exit_positions - 1, df.columns.get_loc('ReturnPct')] -= self.commission
-
         return df.loc[:, 'ReturnPct']
+        #return self.trades[:, 'ReturnPct']
     
     def _get_portfolio_returns(self) -> pd.Series:
         """Return weighted portfolio bar-level returns."""
@@ -159,14 +151,14 @@ class TradeStatistics:
             df['AssetReturns'] = df['Close'].pct_change().fillna(0)
             sign = 1 if self.market_side == 'long' else -1
             df['ReturnPct'] = np.where(in_market, sign * df['AssetReturns'], 0.0)
-
+           
             df.iloc[entry_positions, df.columns.get_loc('ReturnPct')] -= self.commission
             df.iloc[exit_positions - 1, df.columns.get_loc('ReturnPct')] -= self.commission
-
+            
             asset_returns = df.loc[:, 'ReturnPct']
             asset_returns.name = asset
             assets_returns.append(asset_returns)
-
+        
         return pd.concat(assets_returns, axis=1).fillna(0).mul(self.weights).sum(axis=1)
 
     def _get_cumulative_returns(self, pct_returns: pd.Series) -> pd.Series:
@@ -262,22 +254,20 @@ class TradeStatistics:
             self,
             cumulative_returns: pd.Series,
             drawdown: pd.Series,
-            pct_returns_bar: Optional[pd.Series] = None
+            pct_returns_bar: pd.Series | None = None
         ) -> pd.Series:
         """Return equity stats: returns, drawdowns, and optional annualized metrics and ratios."""
-        total_return = cumulative_returns.iloc[-1]
-        max_dd = drawdown.min()
         stats = pd.Series({
-            'Returns': round(total_return, 4),
-            'Max Drawdown': round(max_dd, 4),
+            'Returns': round(cumulative_returns.iloc[-1], 4),
+            'Max Drawdown': round(drawdown.min(), 4),
             'Avg Drawdown': round(drawdown.mean(), 4)
         })
 
         if self._periods_per_year is not None and pct_returns_bar is not None and len(pct_returns_bar) > 0:
-            ann_ret, ann_vol = self._get_annualized_return_and_volatility(total_return, pct_returns_bar)
+            ann_ret, ann_vol = self._get_annualized_return_and_volatility(cumulative_returns.iloc[-1], pct_returns_bar)
             sharpe = self._get_sharpe_ratio(ann_ret or 0.0, ann_vol or 0.0)
             sortino = self._get_sortino_ratio(ann_ret or 0.0, pct_returns_bar)
-            calmar = self._get_calmar_ratio(ann_ret or 0.0, max_dd)
+            calmar = self._get_calmar_ratio(ann_ret or 0.0, drawdown.min())
 
             extra = {
                 'Annualized Return': round(ann_ret, 4) if ann_ret is not None else None,
@@ -294,7 +284,7 @@ class TradeStatistics:
             self,
             total_return: float,
             pct_returns_bar: pd.Series
-        ) -> Tuple[Optional[float], Optional[float]]:
+        ) -> tuple[float | None, float | None]:
         """Return (annualized return, annualized volatility) from total return and bar-level returns."""
         if self._periods_per_year is None or len(pct_returns_bar) == 0:
             return None, None
@@ -329,7 +319,7 @@ class TradeStatistics:
             return 0.0
         return annualized_return / abs(max_drawdown)
     
-    def _get_periods_per_year_from_df(self) -> Optional[float]:
+    def _get_periods_per_year_from_df(self) -> float | None:
         """Infer periods per year from OHLCV attrs (timeframe, freq)."""
         if isinstance(self.df, pd.DataFrame):
             ref = self.df
@@ -343,7 +333,7 @@ class TradeStatistics:
         freq = ref.attrs.get('freq', 1)
         return self._periods_per_year(timeframe, freq)
 
-    def _check_weights(self, weights: Union[pd.Series, None]) -> pd.Series:
+    def _check_weights(self, weights: pd.Series | None) -> pd.Series:
         """Validate and normalize weights; default to equal weights if missing."""
         invalid_weights = (
             (weights is None) or

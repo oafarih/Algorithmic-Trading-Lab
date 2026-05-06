@@ -1,5 +1,3 @@
-from typing import Any, List, Dict, Tuple, Type, Union, Optional
-
 import pandas as pd
 import numpy as np
 import optuna
@@ -21,20 +19,39 @@ from optuna.pruners import (
 optuna.logging.set_verbosity(optuna.logging.CRITICAL)
 
 from lab.engine.statistics import TradeStatistics
-from lab.strategy.blueprint import StrategyBase, StrategyVectBase
+from lab.engine.blueprint import SequentialBlueprint, VectorizedBlueprint
 
 class OptimizationModels:
     """Parameter optimization for strategies (e.g. genetic algorithm)."""
 
-    def __init__(self, strategy: Type[Union[StrategyBase, StrategyVectBase]], **kwargs: Any) -> None:
+    def __init__(
+            self,
+            strategy: type[SequentialBlueprint | VectorizedBlueprint],
+            market_side: str,
+            commission: float = 0.0,
+            position_size: float = 1.0,
+            leverage: float = 1.0,
+            equity: float = 10000.0,
+            **kwargs
+        ) -> None:
         """
         Initialize the optimizer with a strategy class and default parameter names/bounds.
 
         Parameters
         ----------
-        strategy : Type[Union[StrategyBase, StrategyVectBase]]
+        strategy : type[SequentialBlueprint | VectorizedBlueprint]
             Strategy class to optimize (e.g. SwingStrategyVect).
-        **kwargs : Any
+        market_side : str
+            Buy/Sell side for backtest (e.g. 'long', 'short', etc).
+        commission : float, optional
+            Trade commission (default 0.0).
+        position_size : float, optional
+            Fraction or amount of equity per trade (default 1.0).
+        leverage : float, optional
+            Leverage multiplier (default 1.0).
+        equity : float, optional
+            Starting equity for backtest (default 10000.0).
+        **kwargs
             Keyword arguments defining parameter names and search space.
             
             For Optuna, each kwarg should be a dict with keys:
@@ -47,8 +64,23 @@ class OptimizationModels:
         """
         self.st = strategy
         self.st_kwargs = kwargs
+        self.market_side = market_side
+        self.commission = commission
+        self.position_size = position_size
+        self.leverage = leverage
+        self.equity = equity
+
+        self.run_kwargs = {
+            "market_side": self.market_side,
+            "commission": self.commission
+        }
+        if type(self.st) == SequentialBlueprint:
+            self.run_kwargs["position_size"] = self.position_size
+            self.run_kwargs["leverage"] = self.leverage
+            self.run_kwargs["equity"] = self.equity
+        
         self._validate_search_space()
-    
+  
     def _validate_search_space(self) -> None:
         """Validate that search space is properly formatted for Optuna."""
         for param_name, param_config in self.st_kwargs.items():
@@ -91,7 +123,8 @@ class OptimizationModels:
         return df.sort_values(sort_col, ascending=False).reset_index(drop=True)
 
     def fn_objective(self, stats: pd.Series, objective: str) -> float:
-        """Calculate the objective value based on the provided statistics and objective type.
+        """
+        Calculate the objective value based on the provided statistics and objective type.
         Returns -np.inf when stats are empty or value is invalid so Optuna marks the trial as complete.
         """
         if stats.empty:
@@ -258,10 +291,10 @@ class OptimizationModels:
             objective: str,
             n_trials: int = 100,
             n_jobs: int = 1,
-            timeout: Optional[float] = None,
+            timeout: float | None = None,
             show_progress_bar: bool = True,
-            **sampler_kwargs: Any
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            **sampler_kwargs
+        ) -> tuple[dict, pd.DataFrame]:
         """
         Tree-structured Parzen Estimator (TPE) optimization.
         
@@ -288,7 +321,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         sampler = TPESampler(**sampler_kwargs)
@@ -314,10 +347,10 @@ class OptimizationModels:
             objective: str,
             n_trials: int = 100,
             n_jobs: int = 1,
-            timeout: Optional[float] = None,
+            timeout: float | None = None,
             show_progress_bar: bool = True,
-            **sampler_kwargs: Any
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            **sampler_kwargs
+        ) -> tuple[dict, pd.DataFrame]:
         """
         Covariance Matrix Adaptation Evolution Strategy (CMA-ES).
         
@@ -345,7 +378,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         sampler = CmaEsSampler(**sampler_kwargs)
@@ -371,10 +404,10 @@ class OptimizationModels:
             objective: str,
             n_trials: int = 100,
             n_jobs: int = 1,
-            timeout: Optional[float] = None,
+            timeout: float | None = None,
             show_progress_bar: bool = True,
-            **sampler_kwargs: Any
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            **sampler_kwargs
+        ) -> tuple[dict, pd.DataFrame]:
         """
         Quasi-Monte Carlo (QMC) Sampler.
         
@@ -401,7 +434,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         sampler = QMCSampler(**sampler_kwargs)
@@ -425,10 +458,10 @@ class OptimizationModels:
             self,
             data: pd.DataFrame,
             objective: str,
-            grid_values: Optional[Dict[str, List]] = None,
+            grid_values: dict[str, list] | None = None,
             n_jobs: int = 1,
             show_progress_bar: bool = True
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+        ) -> tuple[dict, pd.DataFrame]:
         """
         Grid Search - exhaustively tests all combinations.
         
@@ -445,7 +478,7 @@ class OptimizationModels:
             OHLCV data for backtesting.
         objective : str
             Objective metric to maximize.
-        grid_values : Dict[str, List], optional
+        grid_values : dict[str, list], optional
             Specific values to test for each parameter.
             If None, uses default grid based on search space definition.
             Example: {'sma_fast': [10, 20, 30], 'sma_slow': [50, 100, 150]}
@@ -456,7 +489,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         if grid_values is None:
@@ -505,7 +538,7 @@ class OptimizationModels:
             objective: str,
             n_jobs: int = 1,
             show_progress_bar: bool = True
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+        ) -> tuple[dict, pd.DataFrame]:
         """
         Brute Force Search - tests ALL possible combinations (for discrete parameters).
         
@@ -527,7 +560,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         search_space = {}
@@ -575,10 +608,10 @@ class OptimizationModels:
             objective: str,
             n_trials: int = 100,
             n_jobs: int = 1,
-            timeout: Optional[float] = None,
+            timeout: float | None = None,
             show_progress_bar: bool = True,
-            seed: Optional[int] = None
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            seed: int | None = None
+        ) -> tuple[dict, pd.DataFrame]:
         """
         Random Search.
         
@@ -605,7 +638,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         sampler = RandomSampler(seed=seed)
@@ -631,11 +664,11 @@ class OptimizationModels:
             objective: str,
             n_trials: int = 100,
             n_jobs: int = 1,
-            timeout: Optional[float] = None,
+            timeout: float | None = None,
             show_progress_bar: bool = True,
             pruner: str = 'median',
-            **pruner_kwargs: Any
-        ) -> Tuple[Dict[str, Any], pd.DataFrame]:
+            **pruner_kwargs
+        ) -> tuple[dict, pd.DataFrame]:
         """
         TPE optimization with early stopping (pruning).
         
@@ -666,7 +699,7 @@ class OptimizationModels:
 
         Returns
         -------
-        Tuple[Dict[str, Any], pd.DataFrame]
+        tuple[dict, pd.DataFrame]
             Best parameters and DataFrame of all trial results.
         """
         if pruner == 'median':
@@ -708,7 +741,7 @@ class OptimizationModels:
 
         return study.best_params, self._get_trials_df(study)
     
-    def _strategy_run(self, data: pd.DataFrame, **kwargs: Any) -> pd.Series:
+    def _strategy_run(self, data: pd.DataFrame, **kwargs) -> pd.Series:
         """
         Run the backtest strategy and return statistics Series.
 
@@ -716,7 +749,7 @@ class OptimizationModels:
         ----------
         data : pd.DataFrame
             OHLCV data.
-        **kwargs : Any
+        **kwargs
             Strategy constructor arguments.
 
         Returns
@@ -725,7 +758,7 @@ class OptimizationModels:
             Strategy performance stats; empty Series if no trades.
         """
         st = self.st(data=data, **kwargs)
-        trades, _ = st.run()
+        trades, _ = st.run(**self.run_kwargs)
         
         if trades.empty:
             return pd.Series()
@@ -733,8 +766,8 @@ class OptimizationModels:
         stats, _ = TradeStatistics(
             trades=trades,
             df=data,
-            market_side=st.market_side,
-            commission=st.commission
+            market_side=self.market_side,
+            commission=self.commission
         ).bt_stats()
         
         return stats
