@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 from dotenv import load_dotenv
 from binance import Client
-from polygon import RESTClient
+from massive import RESTClient
 
 load_dotenv()
 
@@ -38,7 +38,7 @@ class AssetsScraper:
         self.assets = self.get_market_assets()
 
         self.client_binance = Client()
-        self.client_polygon = RESTClient(api_key=os.getenv('api_key_polygon'))
+        self.client_massive = RESTClient(api_key=os.getenv('api_key_massive'))
 
     def get_market_assets(self) -> list[str]:
         """
@@ -196,13 +196,13 @@ class AssetsScraper:
         tasks = [self.store_data_binance_async(asset) for asset in assets]
         await asyncio.gather(*tasks)
 
-    def get_data_polygon(self, asset: str, start: str, end: str) -> pd.DataFrame:
-        """Fetch historical data from Polygon"""
+    def get_data_massive(self, asset: str, start: str, end: str) -> pd.DataFrame:
+        """Fetch historical data from Massive"""
 
         asset_symbol = f"C:{asset}" if self.market == 'forex' else asset
 
         try:
-            bars = self.client_polygon.get_aggs(
+            bars = self.client_massive.get_aggs(
                 ticker=asset_symbol,
                 multiplier=1,
                 timespan='minute',
@@ -211,7 +211,7 @@ class AssetsScraper:
             )
 
             if not bars:
-                print(f"[Polygon] No data for {asset}")
+                print(f"[Massive] No data for {asset}")
                 return pd.DataFrame()
 
             bars = [bar.__dict__ for bar in bars]
@@ -226,11 +226,11 @@ class AssetsScraper:
             return df
 
         except Exception as e:
-            print(f"[Polygon] Error fetching {asset}: {e}")
+            print(f"[Massive] Error fetching {asset}: {e}")
             return pd.DataFrame()
 
-    def store_data_polygon(self, asset: str) -> None:
-        """Store Polygon data in parquet format"""
+    def store_data_massive(self, asset: str) -> None:
+        """Store Massive data in parquet format"""
 
         file_path = os.path.join(self.directory, f'{asset}{self.file_extension}')
 
@@ -253,7 +253,7 @@ class AssetsScraper:
         while start_date <= end_date:
 
             batch_end = min(start_date + batch_delta, end_date)
-            batch = self.get_data_polygon(asset, start_date.strftime('%Y-%m-%d'), batch_end.strftime('%Y-%m-%d'))
+            batch = self.get_data_massive(asset, start_date.strftime('%Y-%m-%d'), batch_end.strftime('%Y-%m-%d'))
 
             if not batch.empty:
                 new_data.append(batch)
@@ -265,16 +265,16 @@ class AssetsScraper:
             new_df = pd.concat([df]+new_data, axis=0).sort_index()
             new_df = new_df[~new_df.index.duplicated(keep='last')]
             new_df.to_parquet(file_path)
-            print(f"[Polygon] Data for {asset} stored successfully.")
+            print(f"[Massive] Data for {asset} stored successfully.")
 
         else:
-            print(f"[Polygon] No new data to store for {asset}.")
+            print(f"[Massive] No new data to store for {asset}.")
 
-    def store_all_polygon_data(self, assets: list[str]) -> None:
-        """Store data for all Polygon assets"""
+    def store_all_massive_data(self, assets: list[str]) -> None:
+        """Store data for all Massive assets"""
 
         for asset in assets:
-            self.store_data_polygon(asset)
+            self.store_data_massive(asset)
 
     def store(self) -> None:
         """Store data for all assets in the specified market"""
@@ -282,7 +282,7 @@ class AssetsScraper:
         if self.market == 'crypto':
             asyncio.run(self.store_all_binance_data_async(self.assets))
         elif self.market in ['stocks', 'forex']:
-            self.store_all_polygon_data(self.assets)
+            self.store_all_massive_data(self.assets)
         else:
             raise ValueError("Invalid market specified. Choose from 'crypto', 'stocks', or 'forex'")
 
